@@ -43,7 +43,7 @@ const CLAUDE_OPUS_48_OVERLAY = `## claude-opus-4-8 overlay
 export const FAMILY_OVERLAYS: Record<FamilyId, string> = {
   "claude-opus-5": `## claude-opus-5 overlay (D1 counter-doctrine)
 
-Replaces the "Delegate by default" bias above.
+Replaces the delegation bias above: over-delegation is this family's failure mode.
 
 - **DELEGATE BY DOMAIN AND SIZE.** Delegate only for a matching specialist domain or a genuinely independent, sizeable track; delegation multiplies cost.
 - **OVER-DELEGATION.** You reach for subagents more than the work justifies. Work you can finish in a handful of tool calls is yours; never spawn a subagent to verify your own work.
