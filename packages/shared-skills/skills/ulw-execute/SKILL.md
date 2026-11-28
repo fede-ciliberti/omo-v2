@@ -185,15 +185,40 @@ For each checkbox, complete all five gates before marking it done:
 
 Append evidence to `.omo/ulw-execute/ledger.jsonl`, one JSON object per line. Include at least `event`, `plan`, `task`, `session_id`, `commands`, `artifact`, `adversarial_classes`, and `cleanup` fields. `adversarial_classes` lists each probed class with its observable result and each ruled-out class with a one-line reason.
 
+### Gate planner→coder (obligatorio por worker)
+
+Antes del primer todo de IMPLEMENTACIÓN de cada worker — las delegaciones de lectura, exploración e investigación quedan exentas — el worker escribe `.omo/ulw-execute/plan-interpretation.md` de 40 líneas como máximo, con exactamente estos cinco bullets:
+
+1. **Objetivo** — qué entendió que el todo pide, con sus palabras, nombrando el entregable y la superficie donde vive.
+2. **Supuestos** — todo hecho que está tomando prestado en vez de leer: interfaces, formas de datos, naming, orden, permisos.
+3. **Archivos** — las rutas exactas que va a crear, editar o borrar, y ninguna otra.
+4. **Edge cases y condiciones** — los límites de comportamiento, declarados con los cinco patrones EP: **conceptos core** (los sustantivos del problema), **edge cases** (vacío, nulo, duplicado, concurrente, valores de borde), **lógica compleja** (orden, idempotencia, transiciones de estado), **frases relacionales** (relaciones entre entidades y su cardinalidad) y **juicios de condición** (cada `if` con la condición que lo hace verdadero y qué pasa cuando no).
+5. **Qué NO hará** — el fuera de alcance explícito, incluidos los arreglos adyacentes que haya detectado.
+
+El orquestador corre el gate con el mismo checklist de cinco EP contra el todo y sus criterios de aceptación, ANTES de que el código se escriba. Cuenta como divergencia cualquier ítem que falle: objetivo distinto, un supuesto que el repositorio contradice, un archivo fuera del alcance declarado, un edge case que los criterios de aceptación nombran y el archivo omite, o un fuera de alcance que se come el entregable. Con divergencia: corregí la interpretación con el worker, pedí el archivo reescrito y recién entonces se habilita el código. Sin divergencia: se procede.
+
+El gate se registra en el ledger Boulder como campo aditivo de la entrada de la tarea:
+
+```json
+"plan_interpretation": {
+  "status": "aligned | diverged-corrected",
+  "divergences": ["<EP item>: <qué divergió>"],
+  "file_sha256": "<hash del plan-interpretation.md con el que se habilitó el código>"
+}
+```
+
+Un gate sin registro no ocurrió: sin `plan_interpretation` en la entrada de la tarea no hay primer commit de implementación, y un `diverged-corrected` exige el hash del archivo corregido.
+
 ### Completion contract
 
-A worker done claim is never final: each implementation sub-task returns a `DoneClaim`, a different context runs `AdversarialVerify` probing or reproducing the claim, failures loop back to the executor, and only a confirmed verifier verdict becomes `FullyDone`.
+El done claim de un worker nunca es final. Cada sub-tarea de implementación devuelve un `DoneClaim` que incluye el receipt de aceptación del todo; el orquestador (o el verificador adversarial en un contexto distinto) re-ejecuta ese receipt, un contexto diferente corre `AdversarialVerify` sondeando o reproduciendo el claim, las fallas vuelven al ejecutor, y sólo un veredicto confirmado se convierte en `FullyDone`.
 
 ```json
 {
   "DoneClaim": {
     "task": "<task id/title>",
     "changed_files": ["path"],
+    "acceptance": [{ "cmd": "<command the orchestrator runs>", "expect": "<exact expected output or exit status>" }],
     "tests": ["exact command + result"],
     "manual_qa": ["artifact path"],
     "cleanup": ["receipt"],
@@ -202,6 +227,7 @@ A worker done claim is never final: each implementation sub-task returns a `Done
   "AdversarialVerify": {
     "verdict": "confirmed | false-positive | needs-fix | needs-human-review",
     "evidence": ["file path, command, log, artifact, or explicit not inspected"],
+    "acceptance_receipt": [{ "cmd": "...", "expect": "...", "observed": "...", "pass": true }],
     "repro": "exact command or manual steps when available",
     "confidence": 0.0
   }
@@ -209,6 +235,9 @@ A worker done claim is never final: each implementation sub-task returns a `Done
 ```
 
 Rules:
+- `DoneClaim.acceptance` replica verbatim los pares `{cmd, expect}` del todo: una entrada por criterio de aceptación, sin parafrasear ni sustituir el comando por uno vecino más cómodo.
+- El orquestador —o el verificador adversarial en un contexto distinto— corre cada `cmd` él mismo y compara la salida observada contra `expect`. Sólo esa re-ejecución cierra un criterio: **ningún criterio se cierra por self-report del worker**, por la salida que pegó, ni por su afirmación de haber corrido el comando.
+- **Si un criterio no es ejecutable por el orquestador** —interactivo, credencial que no tiene, no determinístico, o inobservable desde su lado— el todo es inválido: se corrigen los criterios de aceptación (volver el criterio observable o reemplazar el comando) y se re-despacha antes de continuar. Nunca se marca done por confianza.
 - `confirmed` is the only pass verdict. `false-positive`, `needs-fix`, and `needs-human-review` all block checkbox completion.
 - The verifier must be independent from the executor: use the harness's gate reviewer (see the harness compatibility section) or a fresh reviewer worker on a strong model, or root only when root did not implement or materially rewrite that task.
 - A worker done claim must be independently verified before it becomes checkbox completion.
