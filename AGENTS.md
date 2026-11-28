@@ -426,6 +426,17 @@ Cross-harness, one-command dev setup. The **single source of truth** is [`script
 - Reducing the failure count is not a green result. Never make a gate disappear through `test.skip`, weakened assertions, retry loops, `continue-on-error`, platform or shell exclusion, or an environment-specific workaround.
 - **A gate that did not return before the merge is never reported as passed.** Say it was missing; if the verdict lands later, fix forward with a follow-up PR instead of dismissing it as late.
 
+## Estrategia de versionado/deploy
+
+- Nivel: `minimal`
+- Trunk: `v2`
+- Remoto: `https://github.com/fede-ciliberti/omo-v2.git` (privado, `origin`). El remoto `upstream` (`code-yeongyu/oh-my-openagent`) es **solo lectura**: nunca se pushea.
+- Integración: **código** = fuente, tests, scripts, schema/migraciones, config que cambia comportamiento en runtime y prompts/reglas de agentes → PR + self-merge ritual (merge commit: este repo prohíbe squash y rebase merge, ver § PR MERGE POLICY), solo con autorización explícita de Fede. **Docs sin efecto en runtime** (`*.md`, `docs/`) → commit directo al trunk. En `minimal` no hay gate hard-fail ni staging: la validación es sintáctica (`bun run typecheck`, linters) más el smoke local que el cambio requiera.
+- Rollback: `git revert` del commit en el trunk, o restore del backup creado en T3; procedimiento completo en `docs/metodologia-multiagente/03-lanes-broadcast-rollback.md`. Se ejecuta a mano, sin staging.
+- Referencia: skill `deploy-versioning`
+
+> **Divergencia upstream:** esta sección es local del fork; en un rebase upstream conservarla.
+
 ## NOTES
 
 - **Logger:** writes `oh-my-opencode.log` to the OS temp dir (`/tmp` on Linux, `/var/folders/.../T/` on macOS, `%TEMP%` on Windows — i.e. Node's `os.tmpdir()`). Rotated at 50 MB; previous segments live at `.1` and `.2` (oldest dropped).
