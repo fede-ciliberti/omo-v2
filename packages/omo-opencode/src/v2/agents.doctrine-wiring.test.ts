@@ -61,13 +61,6 @@ function makeContext() {
         }
       },
     },
-    rpc: {
-      register: async () => ({
-        dispose: async () => {
-          disposals.push("rpc")
-        },
-      }),
-    },
   }
 
   return { ctx, agents, hooks, disposals }
@@ -179,7 +172,7 @@ describe("registerAgents doctrine wiring", () => {
     expect(Object.keys(input.options)).toHaveLength(0)
   })
 
-  test("#given a registered plugin #when the cleanup runs #then the doctrine hook and the RPC are both disposed", async () => {
+  test("#given a registered plugin #when the cleanup runs #then the doctrine hook is disposed", async () => {
     // given
     const { ctx, disposals } = makeContext()
     const cleanup = await registerAgents(ctx as never)
@@ -188,6 +181,6 @@ describe("registerAgents doctrine wiring", () => {
     await cleanup()
 
     // then
-    expect(disposals).toEqual(["session:context", "rpc"])
+    expect(disposals).toEqual(["session:context"])
   })
 })

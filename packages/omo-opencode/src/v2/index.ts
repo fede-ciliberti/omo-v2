@@ -1,5 +1,4 @@
 import { Plugin } from "@opencode/plugin"
-import { z } from "zod"
 import { registerAgents } from "./agents"
 import { registerMcp } from "./mcp"
 import { registerSkills } from "./skills"
@@ -16,24 +15,9 @@ import { registerSkills } from "./skills"
  * not take down the rest of the plugin. Cleanup functions are composed and
  * invoked in reverse registration order.
  */
-const bootstrapRpc = {
-  id: "omo",
-  methods: {
-    status: {
-      input: z.object({}),
-      output: z.object({ ok: z.boolean(), stage: z.string() }),
-    },
-  },
-  events: {},
-}
-
 export const omoV2Plugin = Plugin.define({
   id: "oh-my-openagent",
   async setup(ctx) {
-    await ctx.rpc.register(bootstrapRpc, {
-      status: async () => ({ ok: true, stage: "bootstrap" }),
-    })
-
     const cleanups: Array<() => Promise<void>> = []
 
     try {

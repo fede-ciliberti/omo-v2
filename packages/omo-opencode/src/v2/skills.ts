@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import type { Plugin } from "@opencode/plugin"
-import { z } from "zod"
 
 /**
  * [OMC] v2 skills-location fallback (task 14b).
@@ -227,26 +226,6 @@ export type RegisterSkillsOptions = {
   readonly homeDir?: string
 }
 
-const omoSkillRpc = {
-  id: "omo.skill",
-  methods: {
-    list: {
-      input: z.object({}),
-      output: z.object({
-        skills: z.array(
-          z.object({
-            id: z.string(),
-            name: z.string(),
-            description: z.string().optional(),
-            path: z.string(),
-          }),
-        ),
-      }),
-    },
-  },
-  events: {},
-}
-
 export async function registerSkills(
   ctx: PluginContext,
   options: RegisterSkillsOptions = {},
@@ -271,26 +250,5 @@ export async function registerSkills(
     })
   }
 
-  // Diagnostic RPC (id "omo.skill") — exposes the live `ctx.skill.list()` so
-  // the runtime proof can assert the fallback skills are loaded in the session.
-  const rpc = await ctx.rpc.register(
-    omoSkillRpc,
-    {
-      list: async () => {
-        const result = await ctx.skill.list()
-        return {
-          skills: result.data.map((skill) => ({
-            id: skill.id,
-            name: skill.name,
-            ...(skill.description !== undefined ? { description: skill.description } : {}),
-            path: skill.path,
-          })),
-        }
-      },
-    },
-  )
-
-  return async () => {
-    await rpc.dispose()
-  }
+  return async () => {}
 }

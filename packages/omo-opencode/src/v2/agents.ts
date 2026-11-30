@@ -1,5 +1,4 @@
 import { Agent, Plugin } from "@opencode/plugin"
-import { z } from "zod"
 import { ATLAS_DOCTRINE_BASE } from "./agents/atlas-doctrine"
 import { applyAgentDoctrine } from "./agents/doctrine-hook"
 import { SISYPHUS_DOCTRINE_BASE } from "./agents/sisyphus-doctrine"
@@ -46,10 +45,8 @@ import { SISYPHUS_DOCTRINE_BASE } from "./agents/sisyphus-doctrine"
  *
  * Registration uses the V2 `ctx.agent.transform(editor => editor.update(id, fn))`
  * mechanism (the `update` call upserts — see `AgentEditor` in
- * `@opencode/plugin/dist/promise/agent.d.ts`). A diagnostic RPC (`omo.agents`)
- * exposes `list` / `get` / `dispatch` for runtime proof: full-inventory listing,
- * a subagent dispatch roundtrip (session bound to the agent) and an explicit
- * unknown-agent error path.
+ * `@opencode/plugin/dist/promise/agent.d.ts`). The native `ctx.agent.list()`
+ * exposes the full inventory for runtime inspection.
  */
 
 type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
@@ -1310,11 +1307,9 @@ export const OMC_AGENTS: readonly AgentDefinition[] = [
 
 /**
  * Registers the OMC builtin agents into the V2 agent catalog via
- * `ctx.agent.transform(editor => editor.update(id, fn))` (upsert semantics),
- * then exposes a diagnostic RPC (`omo.agents`) for runtime proof.
+ * `ctx.agent.transform(editor => editor.update(id, fn))` (upsert semantics).
  *
- * Returns a cleanup function that disposes the doctrine hook and the RPC
- * registration.
+ * Returns a cleanup function that disposes the doctrine hook.
  */
 export async function registerAgents(ctx: PluginContext): Promise<() => Promise<void>> {
   await ctx.agent.transform((editor) => {
@@ -1355,110 +1350,7 @@ export async function registerAgents(ctx: PluginContext): Promise<() => Promise<
     })
   })
 
-  const rpc = await ctx.rpc.register(
-    {
-      id: "omo.agents",
-      methods: {
-        list: {
-          input: z.object({}),
-          output: z.object({
-            count: z.number(),
-            agents: z.array(
-              z.object({
-                id: z.string(),
-                name: z.string(),
-                mode: z.enum(["primary", "subagent", "all"]),
-                hasSystem: z.boolean(),
-              }),
-            ),
-          }),
-        },
-        get: {
-          input: z.object({ agent: z.string() }),
-          output: z.object({
-            ok: z.boolean(),
-            agent: z
-              .object({
-                id: z.string(),
-                name: z.string(),
-                mode: z.enum(["primary", "subagent", "all"]),
-                description: z.string(),
-                system: z.string(),
-              })
-              .optional(),
-            error: z.string().optional(),
-          }),
-        },
-        dispatch: {
-          input: z.object({ agent: z.string(), title: z.string().optional() }),
-          output: z.object({
-            ok: z.boolean(),
-            sessionID: z.string().optional(),
-            agent: z.string().optional(),
-            error: z.string().optional(),
-          }),
-        },
-      },
-      events: {},
-    },
-    {
-      list: async () => {
-        const out = await ctx.agent.list()
-        const agents = out.data.map((agent) => ({
-          id: agent.id,
-          name: agent.name,
-          mode: agent.mode,
-          hasSystem: agent.system !== undefined && agent.system.length > 0,
-        }))
-        return { count: agents.length, agents }
-      },
-      get: async (input) => {
-        const out = await ctx.agent.list()
-        const found = out.data.find((agent) => agent.id === input.agent)
-        if (found === undefined || found.system === undefined) {
-          return { ok: false, error: `unknown agent: ${input.agent}` }
-        }
-        return {
-          ok: true,
-          agent: {
-            id: found.id,
-            name: found.name,
-            mode: found.mode,
-            description: found.description ?? "",
-            system: found.system,
-          },
-        }
-      },
-      dispatch: async (input) => {
-        const out = await ctx.agent.list()
-        const found = out.data.find((agent) => agent.id === input.agent)
-        if (found === undefined) {
-          return {
-            ok: false,
-            error: `unknown agent: ${input.agent} (available: ${out.data
-              .map((a) => a.id)
-              .sort()
-              .join(", ")})`,
-          }
-        }
-        try {
-          const session = await ctx.session.create({
-            agent: input.agent,
-            title: input.title ?? `${input.agent} (omo dispatch)`,
-          })
-          return { ok: true, sessionID: session.id, agent: session.agent }
-        } catch (error) {
-          return {
-            ok: false,
-            error: error instanceof Error ? error.message : String(error),
-          }
-        }
-      },
-    },
-  )
-
   return async () => {
     await doctrineHook.dispose()
-    await rpc.dispose()
   }
 }

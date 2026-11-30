@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { Plugin } from "@opencode/plugin"
-import { z } from "zod"
 
 /**
  * [OMC] v2 MCP injection port (task 14a).
@@ -289,25 +288,9 @@ export function createBuiltinMcps(options: BuiltinMcpOptions = {}): Record<strin
 
 export type RegisterMcpOptions = BuiltinMcpOptions & {
   /**
-   * Additional servers merged after the builtin set (used by the task-14
-   * fixture to inject a local stdio server for the runtime proof).
+   * Additional servers merged after the builtin set.
    */
   readonly extraServers?: Readonly<Record<string, V1McpConfig>>
-}
-
-const omoMcpRpc = {
-  id: "omo.mcp",
-  methods: {
-    list: {
-      input: z.object({}),
-      output: z.object({
-        servers: z.array(
-          z.object({ name: z.string(), status: z.string(), error: z.string().optional() }),
-        ),
-      }),
-    },
-  },
-  events: {},
 }
 
 export async function registerMcp(
@@ -322,25 +305,5 @@ export async function registerMcp(
     await ctx.mcp.transform((editor) => editor.set(name, v2))
   }
 
-  // Diagnostic RPC (id "omo.mcp") — exposes the live `ctx.mcp.list()` so the
-  // runtime proof can assert the injected servers are visible to the session.
-  const rpc = await ctx.rpc.register(
-    omoMcpRpc,
-    {
-      list: async () => {
-        const result = await ctx.mcp.list()
-        return {
-          servers: result.data.map((server) => ({
-            name: server.name,
-            status: server.status.status,
-            ...("error" in server.status ? { error: server.status.error } : {}),
-          })),
-        }
-      },
-    },
-  )
-
-  return async () => {
-    await rpc.dispose()
-  }
+  return async () => {}
 }
