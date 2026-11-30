@@ -1,29 +1,15 @@
 import { describe, expect, it } from "bun:test"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { createLspServerConfig } from "./mcp"
 
 const REPO_ROOT = resolve(import.meta.dir, "..", "..", "..", "..")
+const LSP_CLI_RELATIVE = join("dist", "cli.js")
+const LSP_PACKAGE_NAME = "@code-yeongyu/lsp-tools-mcp"
 
 describe("createLspServerConfig", () => {
-  it("honours a complete environment pair and forwards both values", () => {
-    // given
-    const env = { OMO_LSP_DAEMON_CLI: "/opt/daemon/dist/cli.js", OMO_LSP_DAEMON_VERSION: "9.9.9" }
-
-    // when
-    const config = createLspServerConfig(env, REPO_ROOT)
-
-    // then
-    expect(config.enabled).toBe(true)
-    expect(config.command).toEqual(["/opt/daemon/dist/cli.js", "mcp"])
-    expect(config.environment).toEqual({
-      OMO_LSP_DAEMON_CLI: "/opt/daemon/dist/cli.js",
-      OMO_LSP_DAEMON_VERSION: "9.9.9",
-    })
-  })
-
-  it("resolves the daemon from disk when the environment is empty", () => {
+  it("spawns the workspace lsp-tools-mcp stdio entry directly, with no extra argument", () => {
     // given
     const env = {}
 
@@ -32,20 +18,37 @@ describe("createLspServerConfig", () => {
 
     // then
     expect(config.enabled).toBe(true)
-    expect(config.command[0]).toBe(join(REPO_ROOT, "packages", "lsp-daemon", "dist", "cli.js"))
-    expect(config.command[1]).toBe("mcp")
-    expect(config.environment?.OMO_LSP_DAEMON_CLI).toBe(config.command[0])
-    expect(config.environment?.OMO_LSP_DAEMON_VERSION).toBe("0.1.0")
+    expect(config.command).toEqual([join(REPO_ROOT, "packages", "lsp-tools-mcp", LSP_CLI_RELATIVE)])
+    expect(config.environment).toBeUndefined()
   })
 
-  it("stays disabled when neither the environment nor the disk provides a daemon", () => {
+  it("resolves the published node_modules layout when no workspace package is present", () => {
     // given
-    const emptyDir = mkdtempSync(join(tmpdir(), "omo-lsp-no-repo-"))
-    const env = {}
+    const root = mkdtempSync(join(tmpdir(), "omo-lsp-published-"))
+    const publishedCli = join(root, "node_modules", LSP_PACKAGE_NAME, LSP_CLI_RELATIVE)
+    mkdirSync(join(root, "node_modules", LSP_PACKAGE_NAME, "dist"), { recursive: true })
+    writeFileSync(publishedCli, "process.exit(0)\n")
 
     try {
       // when
-      const config = createLspServerConfig(env, emptyDir)
+      const config = createLspServerConfig({}, root)
+
+      // then
+      expect(config.enabled).toBe(true)
+      expect(config.command).toEqual([publishedCli])
+      expect(config.environment).toBeUndefined()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it("stays disabled with an inert command when nothing resolves", () => {
+    // given
+    const emptyDir = mkdtempSync(join(tmpdir(), "omo-lsp-no-repo-"))
+
+    try {
+      // when
+      const config = createLspServerConfig({}, emptyDir)
 
       // then
       expect(config.enabled).toBe(false)
