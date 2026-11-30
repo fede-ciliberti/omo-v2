@@ -4,7 +4,7 @@
 
 ## OVERVIEW
 
-Project-scope skills + slash commands under the new `.agents/` directory name. During the `oh-my-opencode` → `oh-my-openagent` rename transition, this directory is the **target** of the migration from `.opencode/`. It is a strict SUPERSET of `.opencode/` (4 -> 13 skills; 13 commands, and the only command tree since 2026-10-24).
+Project-scope skills + slash commands under the new `.agents/` directory name. During the `oh-my-opencode` → `oh-my-openagent` rename transition, this directory is the **target** of the migration from `.opencode/`. It is a strict SUPERSET of `.opencode/` (4 -> 13 skills; 12 commands, and the only command tree since 2026-10-24).
 
 Loaded alongside `.opencode/` by [`packages/omo-opencode/src/features/opencode-skill-loader/`](../packages/omo-opencode/src/features/opencode-skill-loader/). When both directories declare the same skill or command name, the higher-priority scope wins per the loader's deduplication rules.
 
@@ -28,14 +28,13 @@ Loaded alongside `.opencode/` by [`packages/omo-opencode/src/features/opencode-s
 
 The 5 "NEW" skills here are skill-format equivalents of slash commands that live in `.agents/command/`. They allow the same instructions to be triggered either by an explicit `/command` invocation OR by skill auto-loading on matching prompts. The `codex-qa`, `opencode-qa`, `senpi-qa`, and `tech-debt-audit` skills are `.agents/`-only with no `.opencode/` counterpart and are not command-forms.
 
-## COMMANDS (13 slash commands)
+## COMMANDS (12 slash commands)
 
 Single source: `.agents/command/`. The `.opencode/command/` duplicate tree was removed on
 2026-10-24 because the two copies had drifted (`remove-deadcode.md` used `category="deep"` in
 one and `"deep-low"` in the other).
 
 - `/get-unpublished-changes`
-- `/goal`
 - `/handoff`
 - `/hyperplan`
 - `/omomomo`
