@@ -51,6 +51,7 @@
   "files": [
     "THIRD-PARTY-NOTICES.md",
     "dist",
+    "dist/content",
     "bin",
     "postinstall.mjs",
     "script/qa/strip-ansi.mjs",
@@ -113,6 +114,7 @@
     "build": "bun run script/build.ts",
     "build:cli-node": "bun run script/build-cli-node.ts",
     "build:codex-install": "bun run script/build-codex-install.ts",
+    "build:content": "bun run script/build-content.ts",
     "install:codex-dev": "bun run script/build-codex-install.ts && bun run script/install-codex-dev.ts",
     "build:codex-plugin": "npm --prefix packages/omo-codex/plugin ci && bun run --cwd packages/omo-codex/plugin build",
     "build:senpi-plugin": "bun run build:lsp-daemon && bun run build:ast-grep-mcp && bun run build:senpi-plugin:stage",

@@ -4,6 +4,8 @@ import { join } from "node:path"
 import type { Plugin } from "@opencode/plugin"
 import { sharedSkillsRootPath } from "@oh-my-opencode/shared-skills"
 
+import { resolveContentDirs } from "./content-root"
+
 /**
  * [OMC] v2 skills-location fallback (task 14b).
  *
@@ -31,6 +33,14 @@ import { sharedSkillsRootPath } from "@oh-my-opencode/shared-skills"
  * plus id dedupe: the native catalog (`editor.list()`), then
  * `~/.config/opencode/skills`, and only then the packaged bundle, so a project or
  * user skill is never clobbered by the packaged copy of the same id.
+ *
+ * [OMC] v2 packaged project-content registration (task 36).
+ *
+ * The canonical project skills live in `.agents/skills` and are copied to
+ * `dist/content/skills` at build time (`script/build-content.ts`), so an
+ * installed plugin exposes them without the consumer having a project `.agents`
+ * tree. The dev project `.agents/skills` still wins over the packaged copy, and
+ * both come after the user tree and the native catalog in the scan order.
  */
 
 // ---------------------------------------------------------------------------
@@ -236,6 +246,16 @@ export type RegisterSkillsOptions = {
    */
   readonly skillDirs?: readonly string[]
   readonly homeDir?: string
+  /**
+   * Packaged content root (contains `skills/`). Defaults to the bundle-relative
+   * `dist/content`, so an installed plugin finds its own copy.
+   */
+  readonly contentRoot?: string
+  /**
+   * Project directory whose `.agents/skills` overrides the packaged copy.
+   * Defaults to the plugin location directory.
+   */
+  readonly projectDirectory?: string
 }
 
 /**
@@ -247,12 +267,24 @@ export function defaultSkillDirs(homeDir: string = homedir()): string[] {
   return [join(homeDir, ".config", "opencode", "skills"), sharedSkillsRootPath()]
 }
 
+/**
+ * Project content skill directories in precedence order: the dev project
+ * `.agents/skills` tree first, then the packaged `dist/content/skills`.
+ */
+function contentSkillDirs(options: RegisterSkillsOptions, ctx: PluginContext): string[] {
+  const projectDirectory = options.projectDirectory ?? ctx.location?.directory
+  return resolveContentDirs("skills", {
+    ...(options.contentRoot !== undefined ? { contentRoot: options.contentRoot } : {}),
+    ...(projectDirectory !== undefined ? { projectDirectory } : {}),
+  })
+}
+
 export async function registerSkills(
   ctx: PluginContext,
   options: RegisterSkillsOptions = {},
 ): Promise<() => Promise<void>> {
   const home = options.homeDir ?? homedir()
-  const dirs = options.skillDirs ?? defaultSkillDirs(home)
+  const dirs = [...(options.skillDirs ?? defaultSkillDirs(home)), ...contentSkillDirs(options, ctx)]
 
   // Ids registered by an earlier directory in this run. `editor.list()` covers
   // the native catalog; this set covers the earlier dirs of the same run so a

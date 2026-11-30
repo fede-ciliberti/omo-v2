@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs"
-import { basename, resolve } from "node:path"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { basename, join, resolve } from "node:path"
 
 import {
   addBoulderWork,
@@ -24,6 +24,7 @@ import { z } from "zod"
 
 import { buildGoalObjective, type DeliveryMode } from "./commands/objective"
 import { buildCommandTemplate } from "./commands/templates"
+import { resolveContentDirs } from "./content-root"
 
 /**
  * [OMC] v2 goal + boulder command bridge.
@@ -338,10 +339,164 @@ export function isFinalWaveApproved(planPath: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Packaged content commands (task 36)
+// ---------------------------------------------------------------------------
+
+/**
+ * The canonical project commands live in `.agents/command` and are copied to
+ * `dist/content/commands` at build time. They are registered alongside the
+ * bridge commands (which keep their executor) so an installed plugin exposes
+ * them without a consumer project `.agents` tree; a consumer project command of
+ * the same name still wins.
+ */
+
+export type CommandFrontmatter = {
+  readonly description?: string
+  readonly argumentHint?: string
+}
+
+export type ContentCommand = {
+  readonly name: string
+  readonly description?: string
+  readonly argumentHint?: string
+  readonly template: string
+}
+
+function unquote(value: string): string {
+  const trimmed = value.trim()
+  const quoted =
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  return quoted ? trimmed.slice(1, -1) : trimmed
+}
+
+/** Parse the single-line `description` and `argument-hint` frontmatter fields. */
+export function parseCommandFrontmatter(content: string): CommandFrontmatter {
+  const lines = content.split(/\r?\n/)
+  if (lines[0] !== "---") return {}
+  const endIndex = lines.indexOf("---", 1)
+  if (endIndex === -1) return {}
+
+  let description: string | undefined
+  let argumentHint: string | undefined
+  for (const line of lines.slice(1, endIndex)) {
+    if (line.startsWith("description:")) {
+      description = unquote(line.slice("description:".length))
+    } else if (line.startsWith("argument-hint:")) {
+      argumentHint = unquote(line.slice("argument-hint:".length))
+    }
+  }
+
+  return {
+    ...(description !== undefined ? { description } : {}),
+    ...(argumentHint !== undefined ? { argumentHint } : {}),
+  }
+}
+
+/**
+ * Extract the `<command-instruction>` body — the prompt template the executor
+ * sends. Falls back to the whole document body when the tag is absent.
+ */
+export function extractCommandInstruction(content: string): string {
+  const match = /<command-instruction>([\s\S]*?)<\/command-instruction>/.exec(content)
+  if (match !== null) {
+    return (match[1] ?? "").trim()
+  }
+  const lines = content.split(/\r?\n/)
+  const endIndex = lines[0] === "---" ? lines.indexOf("---", 1) : -1
+  return (endIndex === -1 ? content : lines.slice(endIndex + 1).join("\n")).trim()
+}
+
+/** Read every `*.md` command file from a directory (missing dir yields no commands). */
+export function readContentCommands(dir: string): ContentCommand[] {
+  if (!existsSync(dir)) return []
+
+  let entries: string[]
+  try {
+    entries = readdirSync(dir)
+  } catch {
+    return []
+  }
+
+  const commands: ContentCommand[] = []
+  for (const entry of [...entries].sort()) {
+    if (!entry.endsWith(".md")) continue
+    let content: string
+    try {
+      content = readFileSync(join(dir, entry), "utf8")
+    } catch {
+      continue
+    }
+    const template = extractCommandInstruction(content)
+    if (template === "") continue
+    const frontmatter = parseCommandFrontmatter(content)
+    commands.push({
+      name: basename(entry, ".md"),
+      ...(frontmatter.description !== undefined ? { description: frontmatter.description } : {}),
+      ...(frontmatter.argumentHint !== undefined ? { argumentHint: frontmatter.argumentHint } : {}),
+      template,
+    })
+  }
+
+  return commands
+}
+
+/**
+ * Command names already registered by the native catalog or a project/user
+ * tree. Used so a consumer command of the same name is never overridden.
+ */
+async function existingCommandNames(ctx: PluginContext, directory: string): Promise<Set<string>> {
+  const list = ctx.command?.list
+  if (typeof list !== "function") return new Set()
+  try {
+    const output = await list.call(ctx.command, { location: { directory } })
+    return new Set(output.data.map((command) => command.name))
+  } catch {
+    return new Set()
+  }
+}
+
+function contentCommandDefinitions(
+  ctx: PluginContext,
+  directory: string,
+  contentRoot: string | undefined,
+  taken: ReadonlySet<string>,
+): CommandDefinition[] {
+  const defined = new Set<string>(taken)
+  const definitions: CommandDefinition[] = []
+
+  const dirs = resolveContentDirs("commands", {
+    projectDirectory: directory,
+    ...(contentRoot !== undefined ? { contentRoot } : {}),
+  })
+  for (const dir of dirs) {
+    for (const command of readContentCommands(dir)) {
+      if (defined.has(command.name)) continue
+      defined.add(command.name)
+      definitions.push({
+        name: command.name,
+        ...(command.description !== undefined ? { description: command.description } : {}),
+        execute: async (input) => {
+          const text = command.template.replaceAll("$ARGUMENTS", input.prompt.text)
+          await ctx.session.prompt({ sessionID: input.sessionID, text, delivery: input.delivery })
+        },
+      })
+    }
+  }
+
+  return definitions
+}
+
+// ---------------------------------------------------------------------------
 // Registration
 // ---------------------------------------------------------------------------
 
-export async function registerCommands(ctx: PluginContext): Promise<() => Promise<void>> {
+const BRIDGE_COMMAND_NAMES = ["start-work", "ulw-execute", "stop-continuation"] as const
+
+export async function registerCommands(
+  ctx: PluginContext,
+  options: { readonly contentRoot?: string } = {},
+): Promise<() => Promise<void>> {
   const directory = ctx.location.directory
   const bridgedSessions = new Set<string>()
   const controller = new AbortController()
@@ -433,6 +588,12 @@ export async function registerCommands(ctx: PluginContext): Promise<() => Promis
       execute: (input) => stopCommand(input),
     },
   ]
+
+  // The bridge commands keep their executor; packaged project commands are added
+  // after them and never shadow a name the native catalog or a project already has.
+  const taken = await existingCommandNames(ctx, directory)
+  for (const name of BRIDGE_COMMAND_NAMES) taken.add(name)
+  definitions.push(...contentCommandDefinitions(ctx, directory, options.contentRoot, taken))
 
   const registration = await ctx.command.transform((editor) => {
     for (const definition of definitions) {
