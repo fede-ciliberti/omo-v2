@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import type { Plugin } from "@opencode/plugin"
+import { sharedSkillsRootPath } from "@oh-my-opencode/shared-skills"
 
 /**
  * [OMC] v2 skills-location fallback (task 14b).
@@ -20,6 +21,16 @@ import type { Plugin } from "@opencode/plugin"
  *
  * The production `~/.config/opencode/skills` tree is only ever READ, never
  * written, renamed, or deleted.
+ *
+ * [OMC] v2 shared-skill registration (task 35).
+ *
+ * The plugin also ships the cross-harness bundle in `@oh-my-opencode/shared-skills`
+ * (`packages/shared-skills/skills` in dev, `dist/skills` once packaged). V2 does
+ * not scan that tree either, so every `SKILL.md` under `sharedSkillsRootPath()`
+ * is registered through the same transform. Precedence is decided by scan order
+ * plus id dedupe: the native catalog (`editor.list()`), then
+ * `~/.config/opencode/skills`, and only then the packaged bundle, so a project or
+ * user skill is never clobbered by the packaged copy of the same id.
  */
 
 // ---------------------------------------------------------------------------
@@ -219,11 +230,21 @@ export function scanSkillDirectory(dir: string): { readonly infos: SkillInfo[]; 
 export type RegisterSkillsOptions = {
   /**
    * Directories to scan for skills. Defaults to the OCS production location
-   * `~/.config/opencode/skills` (the V2 fallback target — V2 itself does not
-   * scan this path).
+   * `~/.config/opencode/skills` followed by the packaged shared-skills bundle
+   * (`sharedSkillsRootPath()`). When provided, this list REPLACES the defaults —
+   * the shared root is added automatically only for the default list.
    */
   readonly skillDirs?: readonly string[]
   readonly homeDir?: string
+}
+
+/**
+ * Directories scanned when `options.skillDirs` is not given, in precedence
+ * order: the user tree first, then the packaged shared bundle, so a user skill
+ * with the same id wins over the packaged copy.
+ */
+export function defaultSkillDirs(homeDir: string = homedir()): string[] {
+  return [join(homeDir, ".config", "opencode", "skills"), sharedSkillsRootPath()]
 }
 
 export async function registerSkills(
@@ -231,21 +252,25 @@ export async function registerSkills(
   options: RegisterSkillsOptions = {},
 ): Promise<() => Promise<void>> {
   const home = options.homeDir ?? homedir()
-  const fallbackDir = join(home, ".config", "opencode", "skills")
-  const dirs = options.skillDirs ?? [fallbackDir]
+  const dirs = options.skillDirs ?? defaultSkillDirs(home)
 
-  const scanned: ScannedSkill[] = []
+  // Ids registered by an earlier directory in this run. `editor.list()` covers
+  // the native catalog; this set covers the earlier dirs of the same run so a
+  // packaged copy can never shadow a user copy even if the editor list is stale.
+  const registered = new Set<string>()
 
   // Single transform per directory batch (boot-time transforms coalesce).
   for (const dir of dirs) {
-    const { infos, scanned: dirScanned } = scanSkillDirectory(dir)
-    scanned.push(...dirScanned)
-    if (infos.length === 0) continue
+    const { infos } = scanSkillDirectory(dir)
+    const pending = infos.filter((info) => !registered.has(info.id))
+    if (pending.length === 0) continue
     await ctx.skill.transform((editor) => {
       const existing = new Set(editor.list().map((skill) => skill.id))
-      for (const info of infos) {
+      for (const info of pending) {
         if (existing.has(info.id)) continue
+        if (registered.has(info.id)) continue
         editor.add(info)
+        registered.add(info.id)
       }
     })
   }
