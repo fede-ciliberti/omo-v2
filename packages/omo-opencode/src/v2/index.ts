@@ -5,7 +5,6 @@ import { registerBoulderContinuation } from "./boulder-continuation/register"
 import { registerMcp } from "./mcp"
 import { registerOrchestration } from "./orchestration"
 import { registerSkills } from "./skills"
-import { registerToolsAndHooks } from "./tools"
 import { SIDEBAR_EVENT, SIDEBAR_METHOD, sidebarRpcDefinition } from "./tui-sidebar/definition"
 import { createSidebarChannel } from "./tui-sidebar/channel"
 
@@ -54,9 +53,6 @@ export const omoV2Plugin = Plugin.define({
     } catch (error) {
       console.error("[OMC] v2 sidebar channel failed:", error)
     }
-
-    const disposeTools = await registerToolsAndHooks(ctx)
-    cleanups.push(disposeTools)
 
     try {
       cleanups.push(await registerAgents(ctx))
