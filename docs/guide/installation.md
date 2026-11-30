@@ -780,7 +780,7 @@ Built-in OpenCode skills load automatically when their description matches your 
 | `$omo:remove-ai-slops` | Ultimate | Cleaning AI-generated code smells |
 | `team-mode` | Ultimate | Loaded only when `team_mode.enabled` |
 
-Add custom skills under `.opencode/skills/<name>/SKILL.md` (project scope) or `~/.config/opencode/skills/<name>/SKILL.md` (user scope). Each `SKILL.md` declares a description that the agent matches against your message.
+Add custom skills under `.agents/skills/<name>/SKILL.md` (project scope) or `~/.config/opencode/skills/<name>/SKILL.md` (user scope). Each `SKILL.md` declares a description that the agent matches against your message.
 
 #### Tutorial to tell the user
 

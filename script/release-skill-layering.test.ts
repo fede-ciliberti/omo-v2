@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs"
 const releaseAnalysisFiles = [
   ".agents/skills/get-unpublished-changes/SKILL.md",
   ".agents/skills/pre-publish-review/SKILL.md",
-  ".opencode/skills/pre-publish-review/SKILL.md",
   ".agents/command/get-unpublished-changes.md",
 ] as const
 

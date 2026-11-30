@@ -7,7 +7,6 @@ import { describe, expect, it } from "vitest";
 
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const drivers = [
-	".agents/skills/codex-qa/scripts/lsp-e2e.sh",
 	".agents/skills/opencode-qa/scripts/lsp-e2e.sh",
 ] as const;
 const runtimeDependencies = [

@@ -546,9 +546,9 @@ back to the owned engine for a page that needs their login.
 
 ### Custom Skill Creation (SKILL.md)
 
-You can add custom skills directly to `.opencode/skills/` in your project root or `~/.claude/skills/` in your home directory.
+You can add custom skills directly to `.agents/skills/` in your project root or `~/.claude/skills/` in your home directory.
 
-**Example: `.opencode/skills/my-skill/SKILL.md`**
+**Example: `.agents/skills/my-skill/SKILL.md`**
 
 ```markdown
 ---

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url"
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url))
 const commandRoots = [".agents/command"] as const
-const skillRoots = [".opencode/skills", ".agents/skills"] as const
+const skillRoots = [".agents/skills"] as const
 const codexMaterializedRuntimePayloadPaths = [
   "dist/cli/index.js",
   "dist/cli-node/index.js",
