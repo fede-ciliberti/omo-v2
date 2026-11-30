@@ -3,7 +3,6 @@ import { z } from "zod"
 import { registerAgents } from "./agents"
 import { registerBoulderContinuation } from "./boulder-continuation/register"
 import { registerMcp } from "./mcp"
-import { registerOrchestration } from "./orchestration"
 import { registerSkills } from "./skills"
 import { SIDEBAR_EVENT, SIDEBAR_METHOD, sidebarRpcDefinition } from "./tui-sidebar/definition"
 import { createSidebarChannel } from "./tui-sidebar/channel"
@@ -58,12 +57,6 @@ export const omoV2Plugin = Plugin.define({
       cleanups.push(await registerAgents(ctx))
     } catch (error) {
       console.error("[OMC] v2 registerAgents failed:", error)
-    }
-
-    try {
-      cleanups.push(await registerOrchestration(ctx))
-    } catch (error) {
-      console.error("[OMC] v2 registerOrchestration failed:", error)
     }
 
     try {

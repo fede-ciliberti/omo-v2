@@ -3,9 +3,8 @@ import type { Plugin } from "@opencode/plugin"
 import { HEARTBEAT_MS, WRITE_DEBOUNCE_MS } from "../../features/tui-sidebar/constants"
 import { canonicalProjectDir } from "../../features/tui-sidebar/project-dir"
 import type { TuiRuntimeSnapshot } from "../../features/tui-sidebar/snapshot-schema"
-import { listActiveBackgroundTasks } from "../orchestration"
 import { readActiveLoop } from "./loop-source"
-import { buildSidebarSnapshot, type SidebarSession, type SidebarTask } from "./producer"
+import { buildSidebarSnapshot, type SidebarSession } from "./producer"
 
 type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 
@@ -100,26 +99,6 @@ function normalizeSessionList(raw: unknown): SidebarSession[] {
   return sessions
 }
 
-function normalizeTasks(tasks: readonly unknown[]): SidebarTask[] {
-  const rows: SidebarTask[] = []
-  for (const task of tasks) {
-    const id = readString(task, "id")
-    const agent = readString(task, "agent")
-    const status = readString(task, "status")
-    if (id === null || agent === null || status === null) {
-      continue
-    }
-    rows.push({
-      id,
-      parentSessionId: readString(task, "parentSessionId") ?? "",
-      description: readString(task, "description") ?? "",
-      agent,
-      status,
-    })
-  }
-  return rows
-}
-
 export function createSidebarChannel(ctx: PluginContext): SidebarChannel {
   const directory = ctx.location?.directory
   const running = new Map<string, string | null>()
@@ -136,16 +115,10 @@ export function createSidebarChannel(ctx: PluginContext): SidebarChannel {
     } catch {
       sessions = []
     }
-    let tasks: readonly unknown[] = []
-    try {
-      tasks = listActiveBackgroundTasks()
-    } catch {
-      tasks = []
-    }
     const snapshot = buildSidebarSnapshot({
       projectDir: directory ?? process.cwd(),
       sessions,
-      tasks: normalizeTasks(tasks),
+      tasks: [],
       running,
       loop: readActiveLoop(directory ?? process.cwd()),
       now: Date.now(),
