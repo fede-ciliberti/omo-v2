@@ -23,6 +23,7 @@ import { Plugin } from "@opencode/plugin"
 import { z } from "zod"
 
 import { buildGoalObjective, type DeliveryMode } from "./commands/objective"
+import { buildCommandTemplate } from "./commands/templates"
 
 /**
  * [OMC] v2 goal + boulder command bridge.
@@ -187,19 +188,6 @@ function selectPlan(directory: string, parsed: ParsedArguments): PlanSelection {
   }
   const planPath = plans[0] ?? ""
   return { planPath, planName: basename(planPath, ".md") }
-}
-
-// ---------------------------------------------------------------------------
-// Template text (task 12 extracts this module; the objective lives in ./commands/objective)
-// ---------------------------------------------------------------------------
-
-export function buildCommandTemplate(planPath: string, delivery: DeliveryMode): string {
-  return [
-    `Continue the plan at ${planPath}.`,
-    "Read the plan file, then execute the first unchecked top-level task.",
-    "Track progress by marking checkboxes in the plan; the command bridge owns .omo/boulder.json.",
-    `Delivery mode: ${delivery}.`,
-  ].join("\n")
 }
 
 // ---------------------------------------------------------------------------

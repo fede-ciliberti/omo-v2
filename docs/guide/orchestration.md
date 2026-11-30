@@ -165,17 +165,17 @@ The main agent executes the approved work plan in the same session. It doesn't b
 ### What happens when you run it
 
 1. **Select the plan.** Read `.omo/boulder.json`; if this session has one active or paused work, resume it. Otherwise match `plan-name`, auto-select a lone plan, or ask one focused question when several remain. With no selectable plan at all, it bootstraps `/ulw-plan` first.
-2. **Register the goal and todos.** One registered goal for the session (via `create_goal` when the tool exists), one todo per column-zero checkbox, all up front.
+2. **Register the goal and todos.** The plugin command bridge sets one native `/goal` for the session; the agent registers one todo per column-zero checkbox with `todowrite`, all up front.
 3. **Write boulder state.** `.omo/boulder.json` is a multi-work registry (`works` + `active_work_id`). Each work records `active_plan`, `plan_name`, `session_ids` (prefixed `senpi:<session_id>`), `status`, and `worktree_path`.
 4. **Execute the next checkbox.** Classify it LIGHT or HEAVY, decompose it into worker-sized sub-tasks, and dispatch every independent sub-task in one parallel burst, routed by the plan's `Recommended task executor category:` line or the delegation router below.
 5. **Verify and record.** Five gates per checkbox: plan reread, automated verification, a Manual-QA artifact, adversarial QA, cleanup receipts. Evidence goes to `.omo/ulw-execute/ledger.jsonl`. A worker's done claim is verified by an independent reviewer (the gate reviewer or a fresh reviewer worker) before the checkbox flips to `- [x]`.
-6. **Finish.** When every top-level checkbox is checked, run the plan's final verification, sync `.omo/` state back, complete the PR lifecycle if requested, and print an `ORCHESTRATION COMPLETE` block.
+6. **Finish.** When every top-level checkbox is checked, run the plan's final verification, complete the PR lifecycle if requested, and print an `ORCHESTRATION COMPLETE` block. The bridge reads the worktree path from `.omo/boulder.json`, clears the goal on `session.idle` once the goal reports complete, and completes the boulder work; no `.omo` tree is copied between checkouts.
 
 Each plan wave runs in its own task-owned worktree and lands on the integration base once its checkboxes are verified. Only the orchestrator merges.
 
 ### Continuation across sessions
 
-The `ulw-execute-continuation` component watches `.omo/boulder.json`. While the current session's work is `active` or `paused` and the plan still has unchecked top-level boxes, every user prompt gets a steering reminder appended (read the boulder state and the plan, continue with evidence-bound execution, don't start unrelated work), and an idle turn is re-injected automatically, up to 8 consecutive continuations. Nothing is lost when a session dies mid-plan: run `/ulw-execute` again and the same work resumes from the plan checkboxes and the ledger.
+The native `/goal` set by the command bridge carries the pitch across turns, and the bridge watches `session.idle`: while the plan still has an unchecked top-level box the work stays open, and the goal is cleared only when it reports complete with every checkbox `[x]` and the final wave approved. Nothing is lost when a session dies mid-plan: run `/ulw-execute` again and the same work resumes from `.omo/boulder.json` and the plan checkboxes.
 
 ```
 Monday 9:00 AM

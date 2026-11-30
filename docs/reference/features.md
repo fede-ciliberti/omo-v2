@@ -337,8 +337,8 @@ Commands are slash-triggered workflows that execute predefined templates.
 | -------------------- | ------------------------------------------------------------------------------------------ |
 | `/goal`              | Set, show, pause, resume, or clear the active thread goal                                  |
 | `/refactor`          | Intelligent refactoring with LSP, AST-grep, architecture analysis, and TDD verification    |
-| `/ulw-execute`        | Execute a work plan in this session                                                        |
-| `/stop-continuation` | Stop all continuation mechanisms (todo continuation, Goal, boulder) for this session       |
+| `/ulw-execute`       | Execute a work plan under the native `/goal` (plugin command, owned by the V2 command bridge) |
+| `/stop-continuation` | Clear `/goal`, interrupt the session and pause the boulder work (plugin command)            |
 | `/remove-ai-slops`   | Remove AI-generated code smells from branch changes and review the result                   |
 | `/handoff`           | Create a detailed context summary for continuing work in a new session                     |
 | `/hyperplan`         | Load the `hyperplan` skill and run an adversarial `team_create` planning workflow (requires `team_mode.enabled: true`)      |
@@ -421,7 +421,7 @@ The `/ulw-loop` slash command has been removed; continuous goal pursuit is now h
 /ulw-execute [plan-name] [--worktree <path>] [--make-pr] [--ship]
 ```
 
-The main agent executes the approved work plan in the same session: it injects the work plan + boulder + worktree/PR context, then starts executing. First actions are `create_goal` and todo registration, not immediate coding.
+The main agent executes the approved work plan in the same session. The plugin command bridge selects the boulder work, writes `.omo/boulder.json` (including `worktree_path`), switches to `atlas`, sets the native `/goal` and prompts once. First actions are reading the plan and registering todos with `todowrite`, not immediate coding.
 
 - `--worktree <path>`: use this git worktree (create it if needed). Omit it to work in the current repo.
 - `--make-pr`: deliver the work as a pull request; implies worktree mode (a task-owned worktree is created when `--worktree` is omitted) and hands off with the PR URL.
@@ -431,7 +431,7 @@ The main agent executes the approved work plan in the same session: it injects t
 
 **Purpose**: Stop all continuation mechanisms for this session
 
-Stops todo continuation, clears the active Goal, and clears boulder state. Use when you want the agent to stop its current multi-step workflow.
+Clears the native `/goal`, interrupts the session with no queued resume, and marks the active boulder work `paused` in `.omo/boulder.json`. Use when you want the agent to stop its current multi-step workflow.
 
 ### /handoff
 
