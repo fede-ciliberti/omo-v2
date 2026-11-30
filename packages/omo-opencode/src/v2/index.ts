@@ -4,16 +4,16 @@ import { registerMcp } from "./mcp"
 import { registerSkills } from "./skills"
 
 /**
- * [OMC] v2 entry point — full server-side wiring (tasks 9-15).
+ * [OMC] v2 entry point — native-first registration.
  *
- * This is the opencode v2 plugin contract port of the V1 `PluginModule`
- * server entry (src/index.ts → testing/create-plugin-module.ts). The TUI is
- * the native OpenCode TUI: the plugin registers no custom TUI entrypoint and
- * no custom sidebar slot.
+ * The plugin composes exactly three registers over the native OpenCode v2
+ * extension points: agents (`agent.transform`), skills (`skill` catalog) and
+ * MCP servers. Everything else — TUI, tools, orchestration, continuation —
+ * belongs to the native harness, so no additional wiring is composed here.
  *
- * Every feature register is isolated: one feature failing to register must
- * not take down the rest of the plugin. Cleanup functions are composed and
- * invoked in reverse registration order.
+ * Each register is isolated: one failing to register must not take down the
+ * rest of the plugin. Cleanup functions are composed and invoked in reverse
+ * registration order.
  */
 export const omoV2Plugin = Plugin.define({
   id: "oh-my-openagent",
