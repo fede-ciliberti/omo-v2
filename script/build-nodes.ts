@@ -5,8 +5,6 @@ export type BuildNode = {
 	deps: string[]
 }
 
-const OPENTUI_EXTERNALS = ["@opentui/core", "@opentui/keymap", "@opentui/solid"]
-
 export const BUILD_NODES: BuildNode[] = [
 	{ id: "git-bash-mcp", command: "bun", args: ["run", "build:git-bash-mcp"], deps: [] },
 	{ id: "ast-grep-mcp", command: "bun", args: ["run", "build:ast-grep-mcp"], deps: [] },
@@ -20,7 +18,6 @@ export const BUILD_NODES: BuildNode[] = [
 	// around omo-native and was never part of the port scope. Full retarget
 	// (package.json exports, installer) is finalized in task 22.
 	{ id: "index", command: "bun", args: ["build", "packages/omo-opencode/src/v2/index.ts", "--outdir", "dist", "--target", "bun", "--format", "esm", "--external", "zod", "--external", "@opencode/plugin", "--external", "@opencode/plugin/tui", "--external", "@opencode/client"], deps: [] },
-	{ id: "tui", command: "bun", args: ["build", "packages/omo-opencode/src/v2/tui-entry.ts", "--outdir", "dist", "--target", "bun", "--format", "esm", ...OPENTUI_EXTERNALS.flatMap((name) => ["--external", name]), "--external", "zod", "--external", "@opencode/plugin", "--external", "@opencode/plugin/tui", "--external", "@opencode/client"], deps: [] },
 	{ id: "shared-skills-assets", command: "bun", args: ["run", "build:shared-skills-assets"], deps: ["index"] },
 	{ id: "node-require-shim", command: "bun", args: ["run", "build:node-require-shim"], deps: ["index"] },
 	{ id: "declarations", command: "tsc", args: ["--emitDeclarationOnly"], deps: [] },

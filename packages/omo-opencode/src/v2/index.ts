@@ -4,18 +4,14 @@ import { registerAgents } from "./agents"
 import { registerBoulderContinuation } from "./boulder-continuation/register"
 import { registerMcp } from "./mcp"
 import { registerSkills } from "./skills"
-import { SIDEBAR_EVENT, SIDEBAR_METHOD, sidebarRpcDefinition } from "./tui-sidebar/definition"
-import { createSidebarChannel } from "./tui-sidebar/channel"
 
 /**
  * [OMC] v2 entry point — full server-side wiring (tasks 9-15).
  *
  * This is the opencode v2 plugin contract port of the V1 `PluginModule`
- * server entry (src/index.ts → testing/create-plugin-module.ts). The TUI
- * binding layer is exposed as a separate `tui` entrypoint
- * (`src/v2/tui-entry.ts`, package exports `./tui`) mirroring the V1
- * `PluginModule { server, tui }` shape via `Host.resolve`
- * `Entrypoints{server, tui, rpc}`.
+ * server entry (src/index.ts → testing/create-plugin-module.ts). The TUI is
+ * the native OpenCode TUI: the plugin registers no custom TUI entrypoint and
+ * no custom sidebar slot.
  *
  * Every feature register is isolated: one feature failing to register must
  * not take down the rest of the plugin. Cleanup functions are composed and
@@ -40,18 +36,6 @@ export const omoV2Plugin = Plugin.define({
     })
 
     const cleanups: Array<() => Promise<void>> = []
-
-    try {
-      const sidebar = createSidebarChannel(ctx)
-      const sidebarRpc = await ctx.rpc.register(sidebarRpcDefinition, {
-        [SIDEBAR_METHOD]: async () => sidebar.snapshot(),
-      })
-      cleanups.push(
-        await sidebar.start((snapshot) => sidebarRpc.events.emit(SIDEBAR_EVENT, snapshot)),
-      )
-    } catch (error) {
-      console.error("[OMC] v2 sidebar channel failed:", error)
-    }
 
     try {
       cleanups.push(await registerAgents(ctx))

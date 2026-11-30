@@ -107,7 +107,6 @@
       "import": "./dist/index.js"
     },
     "./server": "./dist/index.js",
-    "./tui": "./dist/tui-entry.js",
     "./schema.json": "./dist/oh-my-opencode.schema.json"
   },
   "scripts": {
@@ -172,7 +171,6 @@
   },
   "homepage": "https://github.com/code-yeongyu/oh-my-openagent#readme",
   "dependencies": {
-    "@opentui/solid": "^0.5.11",
     "detect-libc": "^2.1.2",
     "zod": "^4.6.5"
   },
@@ -215,8 +213,6 @@
     "@oh-my-opencode/utils": "workspace:*",
     "@opencode/client": "2.1.3",
     "@opencode/plugin": "2.1.3",
-    "@opentui/core": "^0.5.11",
-    "@opentui/keymap": "^0.5.11",
     "@types/js-yaml": "^4.0.9",
     "@types/picomatch": "^4.0.3",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
