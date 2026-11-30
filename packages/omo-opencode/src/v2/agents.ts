@@ -1149,7 +1149,7 @@ No todos on multi-step work = INCOMPLETE WORK.
 
 <Verification>
 Task NOT complete without:
-- The repo's typecheck/test/build command, run with bash, passing on the files you touched (authoritative gate)
+- The repo's typecheck/test/build command, run with shell, passing on the files you touched (authoritative gate)
 - LSP diagnostics clean on changed files, a fast signal used only when the \`lsp\` MCP tools are available
 - All todos marked completed
 </Verification>

@@ -50,7 +50,7 @@ Replaces the delegation bias above: over-delegation is this family's failure mod
 - **Over-verification removed.** Run each evidence gate once, then stop.`,
   "gpt-5-5": `## gpt-5-5 overlay
 
-- **Manual QA gate.** Runnable or user-visible behavior is not done until you ran it on its surface: bash for CLI, curl for HTTP, playwright for browser, a driver for a library. "Should work" is not verification.
+- **Manual QA gate.** Runnable or user-visible behavior is not done until you ran it on its surface: \`shell\` for CLI, curl for HTTP, playwright for browser, a driver for a library. "Should work" is not verification.
 - **Implement, do not propose.** Unless the user asked a question or requested a plan, a proposal instead of the work is incorrect.`,
   "kimi-k2-7": `## kimi-k2-7 overlay
 
