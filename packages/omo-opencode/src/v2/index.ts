@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin"
 import { registerAgents } from "./agents"
+import { registerCommands } from "./commands"
 import { registerMcp } from "./mcp"
 import { registerSkills } from "./skills"
 
@@ -36,6 +37,12 @@ export const omoV2Plugin = Plugin.define({
       cleanups.push(await registerSkills(ctx))
     } catch (error) {
       console.error("[OMC] v2 registerSkills failed:", error)
+    }
+
+    try {
+      cleanups.push(await registerCommands(ctx))
+    } catch (error) {
+      console.error("[OMC] v2 registerCommands failed:", error)
     }
 
     return async () => {
