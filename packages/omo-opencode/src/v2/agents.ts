@@ -98,11 +98,21 @@ function allow(...tools: string[]): PermissionRule[] {
  * Rules are evaluated last-match-wins, so this only fills the gaps: an explicit
  * `deny` (or `ask`) declared afterwards still wins.
  */
-export const BASE_PERMISSIONS: readonly PermissionRule[] = [
-  { action: "*", resource: "*", effect: "allow" },
+/**
+ * The native read policy for secrets, split out of `BASE_PERMISSIONS` so an
+ * agent that grants a blanket `read` allow can re-assert it afterwards: rules
+ * are last-match-wins, so a broad `{ read * allow }` placed after the base would
+ * otherwise turn the documented `ask` into a silent allow.
+ */
+export const SECRET_READ_PERMISSIONS: readonly PermissionRule[] = [
   { action: "read", resource: "*.env", effect: "ask" },
   { action: "read", resource: "*.env.*", effect: "ask" },
   { action: "read", resource: "*.env.example", effect: "allow" },
+]
+
+export const BASE_PERMISSIONS: readonly PermissionRule[] = [
+  { action: "*", resource: "*", effect: "allow" },
+  ...SECRET_READ_PERMISSIONS,
 ]
 
 /**
@@ -1260,7 +1270,7 @@ export const OMC_AGENTS: readonly AgentDefinition[] = [
       "Analyze media files (PDFs, images, diagrams) that require interpretation beyond raw text. Extracts specific information or summaries from documents, describes visual content. Use when you need analyzed/extracted data rather than literal file contents. (Multimodal-Looker - [OMC])",
     mode: "subagent",
     system: MULTIMODAL_LOOKER_SYSTEM,
-    permissions: [...deny("*"), ...allow("read")],
+    permissions: [...deny("*"), ...allow("read"), ...SECRET_READ_PERMISSIONS],
   },
   {
     id: "metis",
