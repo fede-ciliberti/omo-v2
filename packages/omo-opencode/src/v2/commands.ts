@@ -22,6 +22,8 @@ import {
 import { Plugin } from "@opencode/plugin"
 import { z } from "zod"
 
+import { buildGoalObjective, type DeliveryMode } from "./commands/objective"
+
 /**
  * [OMC] v2 goal + boulder command bridge.
  *
@@ -46,7 +48,6 @@ type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 type CommandEditor = Parameters<Parameters<PluginContext["command"]["transform"]>[0]>[0]
 type CommandDefinition = Parameters<CommandEditor["add"]>[0]
 type CommandInvocation = Parameters<CommandDefinition["execute"]>[0]
-type DeliveryMode = "direct" | "make-pr" | "ship"
 type BridgeEvent = { readonly type: string; readonly data?: unknown }
 
 const ATLAS_AGENT = "atlas"
@@ -189,32 +190,8 @@ function selectPlan(directory: string, parsed: ParsedArguments): PlanSelection {
 }
 
 // ---------------------------------------------------------------------------
-// Objective and template text (tasks 11 and 12 extract these modules)
+// Template text (task 12 extracts this module; the objective lives in ./commands/objective)
 // ---------------------------------------------------------------------------
-
-function describeDelivery(delivery: DeliveryMode): string {
-  if (delivery === "make-pr") {
-    return "--make-pr (open a PR and work it until merged)"
-  }
-  if (delivery === "ship") {
-    return "--ship (open a PR, verify and ship it)"
-  }
-  return "direct (work in place, no PR)"
-}
-
-export function buildObjective(planPath: string, delivery: DeliveryMode): string {
-  return [
-    `Deliver the plan at ${planPath}.`,
-    "",
-    "Rules:",
-    "- One top-level checkbox is one unit of work: execute it, verify it, then mark it done.",
-    "- Update only the plan file. The command bridge is the single writer of .omo/boulder.json.",
-    `- Delivery mode: ${describeDelivery(delivery)}.`,
-    "- The Final Verification Wave must run and approve before the plan counts as delivered.",
-    "",
-    "Completion audit: do not mark done until every top-level checkbox is [x] and the final wave approves.",
-  ].join("\n")
-}
 
 export function buildCommandTemplate(planPath: string, delivery: DeliveryMode): string {
   return [
@@ -414,7 +391,11 @@ export async function registerCommands(ctx: PluginContext): Promise<() => Promis
     const parsed = parseCommandArguments(commandName, input.prompt.text)
     const selection = selectPlan(directory, parsed)
     const planPath = resolve(selection.planPath)
-    const objective = buildObjective(planPath, parsed.delivery)
+    const goal = buildGoalObjective(planPath, parsed.delivery, { allowComplete: true })
+    if (!goal.ok) {
+      throw new Error(goal.error)
+    }
+    const objective = goal.objective
     const { previous } = recordBoulderWork(directory, planPath, sessionID, parsed.worktreePath)
 
     try {
