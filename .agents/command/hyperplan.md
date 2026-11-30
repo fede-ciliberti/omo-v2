@@ -1,9 +1,9 @@
 ---
-description: "(builtin) Adversarial multi-agent planning via team-mode (5 hostile category members cross-critique, lead synthesizes)"
+description: "(builtin) Adversarial multi-agent planning via native subagent fan-out (5 hostile personas cross-critique, lead synthesizes)"
 ---
 
 <command-instruction>
-You are running the `/hyperplan` command — adversarial multi-agent planning via team-mode.
+You are running the `/hyperplan` command — adversarial multi-agent planning via native subagent fan-out.
 
 LOAD THE HYPERPLAN SKILL IMMEDIATELY:
 
@@ -13,11 +13,11 @@ skill(name="hyperplan")
 
 After loading the skill, follow its 7-phase workflow EXACTLY using this user request.
 
-Roster contract: call `team_create` with category members `unspecified-low`, `unspecified-high`, `ultrabrain`, and `artistry`. Include `deep-low` only if the category is enabled; if `deep-low` is disabled or unavailable, retry without only that member and state the degraded roster.
+Roster contract: five independent `subagent({ agent: "sisyphus-junior", ... })` calls in ONE assistant block, one per persona (`skeptic`, `validator`, `researcher`, `architect`, `creative`). Every child carries its persona prompt from the skill verbatim. Keep each returned `sessionID`: rounds 2 and 3 resume those same children instead of spawning new ones.
 
 <user-request>
 $ARGUMENTS
 </user-request>
 
-If team-mode is unavailable (`team_*` tools missing), instruct the user to set `team_mode.enabled: true` in `~/.omo/omo.jsonc` and restart opencode.
+If `subagent` is unavailable, stop and report that the harness exposes no native delegation; never simulate the debate inside one agent.
 </command-instruction>

@@ -17,11 +17,11 @@ Print the following message to the user EXACTLY as written (in a friendly, celeb
 
 **Oh My OpenCode** is a powerful OpenCode plugin that transforms your AI agent into a full development team:
 
-- 🤖 **Multi-Agent Orchestration**: Oracle (GPT-5.6 Sol), Librarian & Explore (GPT 5.6 Luna Fast), Frontend Engineer (Gemini), and more
+- 🤖 **Multi-Agent Orchestration**: Specialist children (Oracle, Librarian, Explore, and more) reached through the native `subagent` tool
 - 🔧 **LSP Tools**: Full IDE capabilities for your agents - hover, goto definition, find references, rename, code actions
 - 🔍 **AST-Grep**: Structural code search and replace across 25 languages
 - 📚 **Built-in MCPs**: Context7 for docs, Exa for web search, grep.app for GitHub code search
-- 🔄 **Background Agents**: Run multiple agents in parallel like a real dev team
+- 🔄 **Parallel Fan-out**: Fire independent `subagent` children in one block and collect their results
 - 🎯 **Claude Code Compatibility**: Your existing Claude Code config just works
 
 ## Who Made This?

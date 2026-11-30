@@ -20,7 +20,7 @@ Loaded alongside `.opencode/` by [`packages/omo-opencode/src/features/opencode-s
 | `omomomo/` | NEW | Skill form of the `/omomomo` easter egg |
 | `publish/` | NEW | Skill form of the `/publish` command |
 | `remove-deadcode/` | NEW | Skill form of the `/remove-deadcode` command |
-| `security-research/` | NEW | Team Mode security research audit: 3 vulnerability hunters + 2 PoC engineers |
+| `security-research/` | NEW | Parallel security research audit via native `subagent` fan-out: 3 vulnerability hunters + 2 PoC engineers |
 | `codex-qa/` | no | Isolated Codex Light QA: real `codex app-server` against an isolated `CODEX_HOME` + local mock model, hook-fired assertions; helper scripts each ship `--self-test` |
 | `opencode-qa/` | no | opencode CLI/TUI/event-stream QA: hook-fired assertions via SSE, session DB inspection, tmux TUI smoke; helper scripts each ship `--self-test` |
 | `senpi-qa/` | no | Live Senpi adapter + task-engine QA against the real `senpi` binary in an isolated `SENPI_CODING_AGENT_DIR`; `scripts/resolve-evidence-dir.mjs` pins every artifact to the gitignored `.omo/evidence/omo-senpi-adapter/<slug>/` (local only; the PR body carries the summary) |

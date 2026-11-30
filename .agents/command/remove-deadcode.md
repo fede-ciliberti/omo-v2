@@ -4,12 +4,12 @@ description: Remove unused code from this project with ultrawork mode, LSP-verif
 
 <command-instruction>
 
-Dead code removal via massively parallel deep agents. You are the ORCHESTRATOR — you scan, verify, batch, then delegate ALL removals to parallel agents.
+Dead code removal via massively parallel `subagent` children. You are the ORCHESTRATOR — you scan, verify, batch, then delegate ALL removals to parallel children.
 
 <rules>
 - **LSP is law.** Verify with `LspFindReferences(includeDeclaration=false)` before ANY removal decision.
 - **Never remove entry points.** `src/index.ts`, `src/cli/index.ts`, test files, config files, `packages/` — off-limits.
-- **You do NOT remove code yourself.** You scan, verify, batch, then fire deep agents. They do the work.
+- **You do NOT remove code yourself.** You scan, verify, batch, then fire implementation children. They do the work.
 </rules>
 
 <false-positive-guards>
@@ -36,17 +36,23 @@ bunx tsc --noEmit --noUnusedLocals --noUnusedParameters 2>&1
 ```
 This gives you the definitive list of unused locals, imports, parameters, and types with exact file:line locations.
 
-**Explore agents (fire ALL simultaneously as background):**
+**Explore children (fire ALL in ONE assistant block):**
 
 ```
-task(subagent_type="explore", run_in_background=true, load_skills=[],
-  description="Find orphaned files",
-  prompt="Find files in src/ NOT imported by any other file. Check all import statements. EXCLUDE: index.ts, *.test.ts, entry points, .md, packages/. Return: file paths.")
+subagent({
+  agent: "explore",
+  description: "Find orphaned files",
+  prompt: "Find files in src/ NOT imported by any other file. Check all import statements. EXCLUDE: index.ts, *.test.ts, entry points, .md, packages/. Return: file paths."
+})
 
-task(subagent_type="explore", run_in_background=true, load_skills=[],
-  description="Find unused exported symbols",
-  prompt="Find exported functions/types/constants in src/ that are never imported by other files. Cross-reference: for each export, grep the symbol name across src/ — if it only appears in its own file, it's a candidate. EXCLUDE: src/index.ts exports, test files. Return: file path, line, symbol name, export type.")
+subagent({
+  agent: "explore",
+  description: "Find unused exported symbols",
+  prompt: "Find exported functions/types/constants in src/ that are never imported by other files. Cross-reference: for each export, grep the symbol name across src/ — if it only appears in its own file, it's a candidate. EXCLUDE: src/index.ts exports, test files. Return: file path, line, symbol name, export type."
+})
 ```
+
+Keep both `sessionID`s: a follow-up question goes back to the same child instead of a new search.
 
 </parallel-scan>
 
@@ -107,23 +113,21 @@ Files in the same directory CAN be batched together (they won't conflict as long
 
 ---
 
-## PHASE 4: EXECUTE — Fire Parallel Deep Agents
+## PHASE 4: EXECUTE — Fire Parallel Implementation Children
 
-For EACH batch, fire a deep agent:
+For EACH batch, fire one implementation child. All batches go in ONE assistant block:
 
 ```
-task(
-  category="deep-low",
-  load_skills=["typescript-programmer", "git-master"],
-  run_in_background=true,
-  description="Remove dead code batch N: [brief description]",
-  prompt="[see template below]"
-)
+subagent({
+  agent: "sisyphus-junior",
+  description: "Remove dead code batch N: [brief description]",
+  prompt: "[see template below; the typescript-programmer and git-master skills are named in the brief's REQUIRED TOOLS section]"
+})
 ```
 
 <agent-prompt-template>
 
-Every deep agent gets this prompt structure (fill in the specifics per batch):
+Every child gets this prompt structure (fill in the specifics per batch):
 
 ```
 ## TASK: Remove dead code from [file list]
@@ -139,6 +143,7 @@ Every deep agent gets this prompt structure (fill in the specifics per batch):
 
 ## PROTOCOL
 
+0. Load the `typescript-programmer` and `git-master` skills with the `skill` tool before editing.
 1. Read each file to understand exact syntax at the target lines
 2. For each symbol, run LspFindReferences to RE-VERIFY it's still dead (another agent may have changed things)
 3. Apply the change:
@@ -161,7 +166,7 @@ Every deep agent gets this prompt structure (fill in the specifics per batch):
 
 </agent-prompt-template>
 
-Fire ALL batches simultaneously. Wait for all to complete.
+Fire ALL batches simultaneously, in ONE assistant block. Collect each result as it arrives; end your turn when nothing is left to do and let the idle notification resume you.
 
 ---
 

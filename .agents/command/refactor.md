@@ -5,23 +5,16 @@ description: "(builtin) Intelligent refactoring command with LSP, AST-grep, arch
 <command-instruction>
 # Intelligent Refactor Command
 
-## Codex Harness Tool Compatibility
+## Native Primitive Surface
 
-This command includes examples for the OpenCode harness. In Codex, do not call OpenCode-only tools such as `call_omo_agent(...)`, `task(...)`, `background_output(...)`, or `team_*(...)` literally. Translate those examples to Codex native tools:
+This command runs on the native tool set. Every example below uses only:
 
-| OpenCode example | Codex tool to use |
-| --- | --- |
-| `call_omo_agent(subagent_type="explore", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as an explorer. ...","agent_type":"explorer","fork_context":false})` |
-| `call_omo_agent(subagent_type="librarian", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as a librarian. ...","agent_type":"librarian","fork_context":false})` |
-| `task(subagent_type="plan", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as a planning agent. ...","agent_type":"plan","fork_context":false})` |
-| `task(subagent_type="oracle", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as a rigorous reviewer. ...","agent_type":"lazycodex-gate-reviewer","fork_context":false})` |
-| `task(category="...", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as an implementation or QA worker. ...","fork_context":false})` |
-| `background_output(task_id="...")` | `multi_agent_v1.wait_agent(...)` for mailbox signals |
-| `team_*(...)` | Use Codex native subagents via `multi_agent_v1.spawn_agent` and `multi_agent_v1.wait_agent`; use `multi_agent_v1.send_input` and `multi_agent_v1.close_agent` only when exposed in the active tools list |
+- `subagent({ agent, description, prompt })` for delegation. `agent` is one of `explore`, `librarian`, `oracle`, `metis`, `momus`, `multimodal-looker`, `sisyphus-junior`. The returned child session id (`ses_...`) resumes that child when passed back as `sessionID`.
+- `todowrite` for the task list.
+- `shell`, `read`, `write`, `edit`, `grep`, `glob`, `skill`, `question` for direct work.
+- `lsp.*` tools only when the `lsp` MCP is connected.
 
-Codex exposes ONE of two subagent tool surfaces per session; check your own tool list and route accordingly. If `multi_agent_v1.*` tools exist, use the table above as written. If instead a flat `spawn_agent` with a required `task_name` exists (`multi_agent_v2`), rewrite every `multi_agent_v1.*` example: `multi_agent_v1.spawn_agent({...,"fork_context":false})` becomes `spawn_agent({"task_name":"<lowercase_digits_underscores>","message":...,"agent_type":...,"fork_turns":"none"})` (`"all"` only when full parent history is truly required); `send_input` becomes `send_message`; do not call `close_agent`/`resume_agent` (finished agents end on their own; `followup_task` re-tasks one, `interrupt_agent` stops one); `wait_agent` takes only `timeout_ms` and returns on any child mailbox activity. `agent_type` works the same on both surfaces. If a code block below conflicts with this section, this section wins.
-
-When translating `load_skills=[...]`, include the requested skill names in the spawned agent's `message`. If a code block below conflicts with this section, this section wins.
+A skill the child must use is named inside its brief — there is no separate skills argument.
 
 ## Usage
 ```
@@ -52,7 +45,7 @@ Performs intelligent, deterministic refactoring with full codebase awareness. Un
 1. **Understands your intent** - Analyzes what you actually want to achieve
 2. **Maps the codebase** - Builds a definitive codemap before touching anything
 3. **Assesses risk** - Evaluates test coverage and determines verification strategy
-4. **Plans meticulously** - Creates a detailed plan with Plan agent
+4. **Plans meticulously** - Produces a detailed plan with a planning child
 5. **Executes precisely** - Step-by-step refactoring with LSP and AST-grep
 6. **Verifies constantly** - Runs tests after each change to ensure zero regression
 
@@ -102,13 +95,13 @@ Should I proceed with [recommendation], or would you prefer differently?
 **IMMEDIATELY after understanding the request, create todos:**
 
 ```
-TodoWrite([
-  {"id": "phase-1", "content": "PHASE 1: Codebase Analysis - launch parallel explore agents", "status": "pending", "priority": "high"},
-  {"id": "phase-2", "content": "PHASE 2: Build Codemap - map dependencies and impact zones", "status": "pending", "priority": "high"},
-  {"id": "phase-3", "content": "PHASE 3: Test Assessment - analyze test coverage and verification strategy", "status": "pending", "priority": "high"},
-  {"id": "phase-4", "content": "PHASE 4: Plan Generation - invoke Plan agent for detailed refactoring plan", "status": "pending", "priority": "high"},
-  {"id": "phase-5", "content": "PHASE 5: Execute Refactoring - step-by-step with continuous verification", "status": "pending", "priority": "high"},
-  {"id": "phase-6", "content": "PHASE 6: Final Verification - full test suite and regression check", "status": "pending", "priority": "high"}
+todowrite([
+  {"id": "phase-1", "content": "PHASE 1: Codebase analysis - launch parallel explore children", "status": "pending", "priority": "high"},
+  {"id": "phase-2", "content": "PHASE 2: Build codemap - map dependencies and impact zones", "status": "pending", "priority": "high"},
+  {"id": "phase-3", "content": "PHASE 3: Test assessment - analyze test coverage and verification strategy", "status": "pending", "priority": "high"},
+  {"id": "phase-4", "content": "PHASE 4: Plan generation - dispatch the planning child", "status": "pending", "priority": "high"},
+  {"id": "phase-5", "content": "PHASE 5: Execute refactoring - step-by-step with continuous verification", "status": "pending", "priority": "high"},
+  {"id": "phase-6", "content": "PHASE 6: Final verification - full test suite and regression check", "status": "pending", "priority": "high"}
 ])
 ```
 
@@ -118,55 +111,57 @@ TodoWrite([
 
 **Mark phase-1 as in_progress.**
 
-## 1.1: Launch Parallel Explore Agents (BACKGROUND)
+## 1.1: Launch Parallel Explore Children (ONE block)
 
-Fire ALL of these simultaneously using `call_omo_agent`:
+Fire ALL five `subagent` calls in ONE assistant block, then end the turn and collect on the idle notification:
 
 ```
-// Agent 1: Find the refactoring target
-call_omo_agent(
-  subagent_type="explore",
-  run_in_background=true,
-  prompt="Find all occurrences and definitions of [TARGET]. 
+// Child 1: Find the refactoring target
+subagent({
+  agent: "explore",
+  description: "Locate the refactoring target",
+  prompt: "Find all occurrences and definitions of [TARGET].
   Report: file paths, line numbers, usage patterns."
-)
+})
 
-// Agent 2: Find related code
-call_omo_agent(
-  subagent_type="explore", 
-  run_in_background=true,
-  prompt="Find all code that imports, uses, or depends on [TARGET].
+// Child 2: Find related code
+subagent({
+  agent: "explore",
+  description: "Map dependents of the target",
+  prompt: "Find all code that imports, uses, or depends on [TARGET].
   Report: dependency chains, import graphs."
-)
+})
 
-// Agent 3: Find similar patterns
-call_omo_agent(
-  subagent_type="explore",
-  run_in_background=true,
-  prompt="Find similar code patterns to [TARGET] in the codebase.
+// Child 3: Find similar patterns
+subagent({
+  agent: "explore",
+  description: "Find analogous patterns",
+  prompt: "Find similar code patterns to [TARGET] in the codebase.
   Report: analogous implementations, established conventions."
-)
+})
 
-// Agent 4: Find tests
-call_omo_agent(
-  subagent_type="explore",
-  run_in_background=true,
-  prompt="Find all test files related to [TARGET].
+// Child 4: Find tests
+subagent({
+  agent: "explore",
+  description: "Find tests covering the target",
+  prompt: "Find all test files related to [TARGET].
   Report: test file paths, test case names, coverage indicators."
-)
+})
 
-// Agent 5: Architecture context
-call_omo_agent(
-  subagent_type="explore",
-  run_in_background=true,
-  prompt="Find architectural patterns and module organization around [TARGET].
+// Child 5: Architecture context
+subagent({
+  agent: "explore",
+  description: "Map architectural context",
+  prompt: "Find architectural patterns and module organization around [TARGET].
   Report: module boundaries, layer structure, design patterns in use."
-)
+})
 ```
 
-## 1.2: Direct Tool Exploration (WHILE AGENTS RUN)
+Do not poll and do not re-run any of these searches yourself. Each child returns a `sessionID`; keep all five — a follow-up goes back to the same child with `sessionID`, never to a new one.
 
-While background agents are running, use direct tools:
+## 1.2: Direct Tool Exploration (non-overlapping work only)
+
+While the five children run, use direct tools on work that does not overlap what you just delegated:
 
 ### LSP Tools for Precise Analysis:
 
@@ -201,13 +196,18 @@ sg --pattern '[old_pattern]' --rewrite '[new_pattern]' --lang ts src/
 grep(pattern="[search_term]", path="src/", include="*.ts")
 ```
 
-## 1.3: Collect Background Results
+## 1.3: Collect Child Results
 
 ```
-background_output(task_id="[agent_1_id]")
-background_output(task_id="[agent_2_id]")
-...
+// Each result arrives attached to its child session id
+[child_1_sessionID] → occurrences report
+[child_2_sessionID] → dependency report
+[child_3_sessionID] → pattern report
+[child_4_sessionID] → test report
+[child_5_sessionID] → architecture report
 ```
+
+A child that has not reported yet means the turn ends and the idle notification resumes you. Never substitute your own search for a result you already delegated.
 
 **Mark phase-1 as completed after all results collected.**
 
@@ -288,16 +288,16 @@ ls -la *_test.go
 
 ```
 // Find all tests related to target
-call_omo_agent(
-  subagent_type="explore",
-  run_in_background=false,  // Need this synchronously
-  prompt="Analyze test coverage for [TARGET]:
+subagent({
+  agent: "explore",
+  description: "Analyze test coverage for the target",
+  prompt: "Analyze test coverage for [TARGET]:
   1. Which test files cover this code?
   2. What test cases exist?
   3. Are there integration tests?
   4. What edge cases are tested?
   5. Estimated coverage percentage?"
-)
+})
 ```
 
 ## 3.3: Determine Verification Strategy
@@ -352,17 +352,26 @@ After each refactoring step:
 
 ---
 
-# PHASE 4: PLAN GENERATION (PLAN AGENT)
+# PHASE 4: PLAN GENERATION (PLANNING CHILD)
 
 **Mark phase-4 as in_progress.**
 
-## 4.1: Invoke Plan Agent
+## 4.1: Dispatch the Planning Child
 
 ```
-Task(
-  subagent_type="plan",
-  prompt="Create a detailed refactoring plan:
+subagent({
+  agent: "sisyphus-junior",
+  description: "Create a detailed refactoring plan",
+  prompt: `## 1. TASK
+Produce a detailed, atomic refactoring plan for the goal below.
 
+## 2. EXPECTED OUTCOME
+A numbered plan whose every step names exact files, line ranges, a rollback strategy and a verification command.
+
+## 3. REQUIRED TOOLS
+Load the \`ulw-plan\` skill with the \`skill\` tool before planning. Use \`read\`/\`grep\`/\`glob\` for context. Do NOT edit any file.
+
+## 4. MUST DO
   ## Refactoring Goal
   [User's original request]
 
@@ -383,13 +392,19 @@ Task(
   3. Order steps by dependency (what must happen first)
   4. Specify exact files and line ranges for each step
   5. Include rollback strategy for each step
-  6. Define commit checkpoints"
-)
+  6. Define commit checkpoints
+
+## 5. MUST NOT DO
+Do not write code, do not edit files, do not run the refactor.
+
+## 6. CONTEXT
+[Paths, the established patterns, and every constraint found in Phases 1-3.]`
+})
 ```
 
 ## 4.2: Review and Validate Plan
 
-After receiving plan from Plan agent:
+After receiving the plan:
 
 1. **Verify completeness**: All identified files addressed?
 2. **Verify safety**: Each step reversible?
@@ -398,10 +413,10 @@ After receiving plan from Plan agent:
 
 ## 4.3: Register Detailed Todos
 
-Convert Plan agent output into granular todos:
+Convert the plan output into granular todos:
 
 ```
-TodoWrite([
+todowrite([
   // Each step from the plan becomes a todo
   {"id": "refactor-1", "content": "Step 1: [description]", "status": "pending", "priority": "high"},
   {"id": "verify-1", "content": "Verify Step 1: run tests", "status": "pending", "priority": "high"},
@@ -459,10 +474,10 @@ edit(filePath, oldString, newString)
 lsp_diagnostics(filePath)  // Must be clean or same as baseline
 
 // 2. Run tests
-bash("bun test")  // Or appropriate test command
+shell("bun test")  // Or appropriate test command
 
 // 3. Type check
-bash("tsc --noEmit")  // Or appropriate type check
+shell("tsc --noEmit")  // Or appropriate type check
 ```
 
 ### Step Completion
@@ -612,8 +627,9 @@ Use the `ast-grep` skill helper or `sg` CLI for structural transformations.
 **Critical**: Always preview first, review, then execute.
 
 ## Agents
+Delegation is `subagent({ agent, description, prompt })`; the six-section brief is described in Phase 5-P.
 - `explore`: Parallel codebase pattern discovery
-- `plan`: Detailed refactoring plan generation
+- `sisyphus-junior`: Plan formalization and one specified implementation unit per child
 - `oracle`: Read-only consultation for complex architectural decisions and debugging
 - `librarian`: **Use proactively** when encountering deprecated methods or library migration tasks. Query official docs and OSS examples for modern replacements.
 
@@ -634,138 +650,94 @@ $ARGUMENTS
 
 ---
 
-# Team Mode Protocol (active when team_* tools are present)
+# Parallel Execution Protocol (native `subagent` fan-out)
 
-Team mode is enabled for this session. The rules below **override Phase 4-6** above. Follow this protocol instead of the in-session step-by-step execution.
+The phases above describe one step at a time. When the plan yields three or more file-independent steps, run them as one fan-out instead of a sequential loop. Everything below **overrides Phase 4.1 and Phase 5**; Phase 6 stays as written.
 
-## Phase 4 override: Plan agent staffing requirement
+## Phase 4 override: the plan must carry a staffing block
 
-When invoking the Plan agent in Phase 4.1, append this additional requirement to the prompt:
+When you dispatch the planning child in Phase 4.1, append this requirement to its brief:
 
 ```
-7. (REQUIRED when team mode is active) Output a Team Staffing Recommendation section with these fields — missing fields fail Phase 5.0:
+7. (REQUIRED) Output a Parallelism Staffing section with these fields — a missing field fails Phase 5.0:
    - total_atomic_steps: integer
-   - file_independent_steps: integer (parallelizable, no cross-file blocker)
+   - file_independent_steps: integer (no cross-file blocker)
    - cross_file_dependent_steps: integer (has blockers)
-   - per_step_assignment: [{step_id, assigned_to: 'quick' | 'unspecified-low', blockedBy: [step_ids], rationale}]
-   - dispatch_path_recommendation: 'team' | 'legacy' with reason
-   - rationale for the composition
+   - per_step_assignment: [{step_id, executor: 'mechanical' | 'reasoning', blockedBy: [step_ids], rationale}]
+   - dispatch_path_recommendation: 'parallel' | 'sequential' with reason
 ```
 
-**Classification rules** the plan agent must apply to each step:
-- `quick`: mechanical edits — LSP rename, extract variable, inline, simple move, signature change without call-site logic.
-- `unspecified-low`: logic-preserving refactors that need reasoning — extract function, restructure conditional, pattern transformation, cross-file API change.
-- Recommend `team` path when `file_independent_steps >= 3`; recommend `legacy` otherwise.
+Classification rules the planning child must apply to each step:
 
-## Phase 5 override: Dispatch path selection
+- `mechanical`: LSP rename, extract variable, inline, simple move, signature change with no call-site logic.
+- `reasoning`: extract function, restructure a conditional, pattern transformation, cross-file API change.
 
-Read the Team Staffing Recommendation from Phase 4. If any required field is missing, fail here and re-request the plan with the exact missing field names. Do not proceed with a partial plan.
+Recommend `parallel` when `file_independent_steps >= 3`; recommend `sequential` otherwise.
 
-Then choose the path:
+## Phase 5 override: pick the dispatch path
 
-- **Team path (5.1-T)**: when the plan recommends `team` AND `file_independent_steps >= 3`. Members execute in parallel, Lead orchestrates, a `deep-high` verifier lives outside the team.
-- **Legacy path (5.1-L)**: otherwise. Use the original 5.1 / 5.2 / 5.3 flow from above.
+Read the staffing block. If a required field is missing, fail here and resume the planning child with `sessionID`, naming the exact missing fields. Do not proceed on a partial plan.
 
-Record the chosen path in the TodoWrite list.
+- **Parallel path (5-P)**: the plan recommends `parallel` AND `file_independent_steps >= 3`.
+- **Sequential path (5-S)**: otherwise — keep the 5.1 / 5.2 / 5.3 loop above.
 
-## Phase 5.1-T: `refactor-squad` team execution
+Record the chosen path as a `todowrite` item.
 
-**Precondition checks** (fail hard if any step fails):
+## Phase 5-P: one `subagent` per batch, in one block
 
-1. Load the `team-mode` skill via the `skill` tool for lifecycle, message protocol, and limits.
-2. Call `team_list` and verify no active `refactor-squad` run exists; if one does, shutdown + delete the orphan before proceeding.
-3. If `~/.omo/teams/refactor-squad/config.json` is missing, write it using the spec below.
+### Batching
 
-**Team spec** (`~/.omo/teams/refactor-squad/config.json`):
+Group the steps so no two children touch the same file. A step that blocks another goes into a later wave, not the same block. Target 3-6 batches; fewer than three independent steps is not a fan-out and belongs on the sequential path.
 
-```json
-{
-  "name": "refactor-squad",
-  "lead": { "kind": "subagent_type", "subagent_type": "sisyphus" },
-  "members": [
-    {
-      "kind": "category",
-      "category": "quick",
-      "prompt": "You handle mechanical refactoring steps (LSP rename, extract variable, inline, simple move, signature change). Use LSP tools for correctness. Apply the task description's per-step instructions verbatim — no scope expansion. After edits, run lsp_diagnostics on touched files. Report via team_send_message(teamRunId=<id>, to=\"lead\", summary=<files touched>, body=<lsp status + diff summary>) + team_task_update(status=completed). Never run tests — the external verifier handles that. Never git add, never --continue."
-    },
-    { "kind": "category", "category": "quick", "prompt": "Same contract as peer quick worker." },
-    {
-      "kind": "category",
-      "category": "unspecified-low",
-      "prompt": "You handle logic-preserving refactors that need reasoning (extract function, restructure conditional, pattern transformation, cross-file API change). Read the task description's plan step carefully. Use the ast-grep skill helper or sg CLI to preview structural rewrites first, review the preview, then execute. If the step is ambiguous or would require out-of-scope changes, STOP and send team_send_message(teamRunId=<id>, to=\"lead\", summary=\"UNCLEAR\", body=<reason>) + team_task_update(status=pending). Same reporting contract as peer quick workers. Never run tests."
-    },
-    { "kind": "category", "category": "unspecified-low", "prompt": "Same contract as peer unspecified-low worker." }
-  ]
-}
+### Dispatch
+
+Fire one `subagent` call per batch, all in ONE assistant block:
+
+```
+subagent({
+  agent: "sisyphus-junior",
+  description: "Refactor batch <N>: <short description>",
+  prompt: `## 1. TASK
+Execute exactly these plan steps: <step ids>.
+
+## 2. EXPECTED OUTCOME
+<the exact edits, and the command that proves them>
+
+## 3. REQUIRED TOOLS
+`read`, `edit`, and `lsp.*` when the lsp MCP is connected; the `ast-grep` skill (`sg`) for structural rewrites, preview before applying. Load the skills named here: <skills>.
+
+## 4. MUST DO
+Apply the per-step instructions verbatim: target files, line ranges, rollback strategy. Then run <per-step verification command>.
+
+## 5. MUST NOT DO
+No scope expansion. Do not run the full suite — the Lead owns the gate. Do not `git add`, do not commit, do not touch a file outside your batch.
+
+## 6. CONTEXT
+<codemap fragment + constraints + established patterns + the intent card: what must not change>`
+})
 ```
 
-Rationale for this composition:
-- **4 workers = team mode's parallel cap.** 5+ just queues.
-- **No verifier team member.** Verification needs `deep-high` reasoning (or `unspecified-high` fallback). In-team category routing downcasts to sisyphus-junior, which is weaker than required — the verifier runs OUTSIDE the team as a `task(category="deep-high")`.
-- **quick × 2** for mechanical edits, **unspecified-low × 2** for reasoning edits — mirrors the plan's split.
+Rationale for this shape:
 
-**Team lifecycle** (one team, reused until Phase 6 cleanup):
+- **No verifier child.** Verification is the Lead's job on the real tree with `shell`, because a delegated verdict is a claim, not evidence.
+- **Mechanical and reasoning steps split only when they touch disjoint files.** A batch that mixes both is fine; the executor classification exists to size the brief, not to gate the split.
+- **Every returned `sessionID` is kept.** A failed step resumes THAT child with the failing output, never a fresh one.
 
-1. `team_create(teamName="refactor-squad")`. Record `teamRunId`.
-2. Broadcast the refactor Intent Card ONCE (keep task descriptions slim):
-   ```
-   team_send_message(
-     teamRunId=<id>, to="*", kind="announcement",
-     summary="refactor-intent",
-     body=<codemap summary + constraints + established patterns from Phase 2>
-   )
-   ```
-3. Broadcast the verification spec ONCE:
-   ```
-   team_send_message(
-     teamRunId=<id>, to="*", kind="announcement",
-     summary="verify-spec",
-     body=<exact test/typecheck/lint commands + expected pass counts + regression indicators from Phase 3.4>
-   )
-   ```
-4. For each plan step, `team_task_create(teamRunId=<id>, subject="refactor step <N>: <short>", description=<per-step instructions from plan, including target files and line ranges, rollback strategy>, blockedBy=<from plan's per_step_assignment>)`.
+### Verification loop
 
-**Lead monitoring loop**:
+- On a child result: read the diff yourself, then run the gate with `shell` (`bun run typecheck`, the targeted test, the build). Exit 0 plus the expected artifact is the pass condition.
+- Pass: write the commit checkpoint for that batch (original 5.3), tick that batch's todos, dispatch the next wave.
+- Fail: resume the same child with `sessionID`, quoting the failing command and its output. After two rounds of the same failure, or for any decision whose cost of being wrong is high, consult `oracle` once with the failing evidence and the attempted fixes, then act on its answer.
+- `lsp.diagnostics` on the touched files is a fast early signal only, and only when the `lsp` MCP is connected. It does not apply the project's compiler options.
 
-While any team task is `pending | claimed | in_progress`:
+Proceed to Phase 6 when every batch is committed and its todos read `completed`.
 
-- Wait for `<system-reminder>` or member messages. Avoid tight polling; a single `team_status` check is acceptable if no notification arrives within roughly 10 seconds of expected completion.
-- On a worker completion report, immediately dispatch an **external verifier** — verification runs OUTSIDE the team because team-member category routing downcasts to sisyphus-junior:
-  ```
-  task(
-    category="deep-high",
-    load_skills=[],
-    run_in_background=true,
-    description="verify step <N>",
-    prompt=<files touched + verify-spec commands + instruction to return "PASS" or "FAIL:<failing test + specific error + suggested revert hunks>">
-  )
-  ```
-  If `deep-high` is unavailable, fall back to `category="unspecified-high"`. Do not create a commit checkpoint until the verifier returns PASS.
-- On a verifier PASS: make the commit checkpoint for that step (see original 5.3). Proceed.
-- On a verifier FAIL: Lead decides:
-  - **Retry with fix hint**: `team_task_update(status=pending)` on the original step + `team_send_message(teamRunId=<id>, to=<original member>, summary="retry", body=<specific failure from verifier>)`. Runtime reassigns.
-  - **Escalate**: after three FAIL cycles on the same step, STOP and consult the user with full evidence.
-- On a member UNCLEAR message: re-harvest context via a targeted `task()` outside the team, broadcast an updated Intent Card fragment, then reassign.
+## MUST NOT (parallel path)
 
-Proceed to Phase 6 only when every team task is `completed` AND every paired verifier task returned PASS.
+- The Lead never performs the product edits itself — it dispatches and verifies.
+- Never put two deliverables in one child: a brief that needs "and" is two children.
+- Never accept a child's report in place of the gate you run.
+- Never dispatch `oracle` or `librarian` to edit: both are read-only.
+- Never reopen finished work with a new child while the previous one is still resumable.
 
-## Phase 6 override: Team cleanup before summary
-
-If Phase 5 used the team path, dismantle `refactor-squad` BEFORE producing the 6.6 summary. Every exit path — success, escalation, abort — must cleanup; orphan teams poison the next session's precondition check.
-
-1. `team_shutdown_request` for each member, then `team_approve_shutdown` if members do not self-approve within a reasonable window.
-2. `team_delete(teamRunId=<id>)`.
-3. `team_list` to confirm no residual `refactor-squad` run.
-
-The `~/.omo/teams/refactor-squad/config.json` declaration stays on disk; next session reuses it.
-
-Append to the 6.6 summary a "Dispatch path" line and, when team path was used, team metrics (teamRunId, tasks created, verifier runs, team lifetime).
-
-## MUST NOT (team mode)
-
-- Lead never edits files directly — orchestrate only.
-- Do not inline the Intent Card or verify-spec into task descriptions — rely on the broadcasts.
-- Do not recreate the team mid-session.
-- Do not run tests from Lead — the external verifier owns that lane.
-- Do not put `oracle` / `librarian` / a deep lane into the team spec — oracle/librarian are team-ineligible, and a deep lane under category routing downcasts to sisyphus-junior. Use them via `task()` outside the team when needed.
 </command-instruction>

@@ -28,14 +28,14 @@ function normalizedRunbookBody(path: string): string {
 }
 
 describe("release skill layering", () => {
-  test("#given release analysis skills and commands #when inspected #then they require all release layers", () => {
+  test("#given release analysis skills and commands #when inspected #then they require every release layer", () => {
     // given
     const files = releaseAnalysisFiles
 
     // when
     const missingLayers = files.flatMap((file) => {
       const text = normalizedText(file)
-      return ["omo pure components", "omo opencode", "omo codex"]
+      return ["omo pure components", "omo opencode"]
         .filter((layer) => !text.includes(layer))
         .map((layer) => `${file}: ${layer}`)
     })
@@ -98,26 +98,19 @@ describe("release skill layering", () => {
     expect(missingExactRunOwnership).toEqual([])
   })
 
-  test("#given publish runbooks #when inspected #then they verify npm opencode and codex release surfaces", () => {
+  test("#given publish runbooks #when inspected #then they verify both npm release surfaces", () => {
     // given
     const files = publishRunbookFiles
 
     // when
     const missingReleaseSurfaces = files.flatMap((file) => {
       const text = normalizedText(file)
-      return [
-        "oh-my-opencode",
-        "oh-my-openagent",
-        "lazycodex-ai",
-        "code-yeongyu/lazycodex",
-      ]
+      return ["oh-my-opencode", "oh-my-openagent"]
         .filter((surface) => !text.includes(surface))
         .map((surface) => `${file}: ${surface}`)
     })
-    const missingVersionStamping = files.filter((file) => !normalizedText(file).includes("codex plugin metadata"))
 
     // then
     expect(missingReleaseSurfaces).toEqual([])
-    expect(missingVersionStamping).toEqual([])
   })
 })
