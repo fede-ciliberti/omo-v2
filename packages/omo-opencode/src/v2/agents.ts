@@ -60,7 +60,7 @@ type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 
 type AgentMode = "primary" | "subagent" | "all"
 
-interface PermissionRule {
+export interface PermissionRule {
   readonly action: string
   readonly resource: string
   readonly effect: "allow" | "deny" | "ask"
@@ -85,19 +85,43 @@ function allow(...tools: string[]): PermissionRule[] {
 }
 
 /**
- * Catch-all that must precede every agent's own rules.
+ * Native base policy that must precede every agent's own rules.
  *
- * `registerAgents` replaces `agent.permissions`, so without this prefix the agent
- * loses the base policy that opencode gives builtin agents and any action the
- * definition does not enumerate (`external_directory`, `websearch`, `skill`,
- * `subagent`, `execute`, MCP tools, ...) falls through to the evaluator's default
- * `ask`. A pending `ask` only gets answered while its TUI tab is focused, so a
- * background session blocks forever.
+ * Rule 1 is the catch-all: `registerAgents` replaces `agent.permissions`, so
+ * without it the agent loses the base policy that opencode gives builtin agents
+ * and any action the definition does not enumerate (`external_directory`,
+ * `websearch`, `skill`, `subagent`, `execute`, MCP tools, ...) falls through to
+ * the evaluator's default `ask`. A pending `ask` only gets answered while its
+ * TUI tab is focused, so a background session blocks forever.
+ *
+ * Rules 2-4 mirror the documented native base policy for reading secrets:
+ * `*.env` and `*.env.*` require an `ask`, with `*.env.example` explicitly
+ * allowed afterwards so the template file is readable.
  *
  * Rules are evaluated last-match-wins, so this only fills the gaps: an explicit
  * `deny` (or `ask`) declared afterwards still wins.
  */
-const BASE_PERMISSIONS: readonly PermissionRule[] = [{ action: "*", resource: "*", effect: "allow" }]
+export const BASE_PERMISSIONS: readonly PermissionRule[] = [
+  { action: "*", resource: "*", effect: "allow" },
+  { action: "read", resource: "*.env", effect: "ask" },
+  { action: "read", resource: "*.env.*", effect: "ask" },
+  { action: "read", resource: "*.env.example", effect: "allow" },
+]
+
+/**
+ * The Prometheus plan boundary, expressed with native permissions.
+ *
+ * Prometheus is a planner: it may inspect anything and write plan artifacts
+ * under `.omo/plans/**`, but it must never touch source or delegate to another
+ * agent. Native `edit` covers edit/write/patch, and rules are last-match-wins,
+ * so the blanket deny lands first and the narrow allow after it.
+ */
+export const PROMETHEUS_PERMISSIONS: readonly PermissionRule[] = [
+  ...BASE_PERMISSIONS,
+  ...deny("subagent"),
+  { action: "edit", resource: "*", effect: "deny" },
+  { action: "edit", resource: ".omo/plans/**", effect: "allow" },
+]
 
 // ---------------------------------------------------------------------------
 // Shared prompt section (V1 `buildAntiDuplicationSection()`, rewritten against
@@ -1200,7 +1224,7 @@ export const OMC_AGENTS: readonly AgentDefinition[] = [
     mode: "primary",
     system: PROMETHEUS_SYSTEM,
     color: "#FF5722",
-    permissions: [...allow("edit", "shell", "webfetch", "question")],
+    permissions: [...PROMETHEUS_PERMISSIONS],
   },
   {
     id: "oracle",
