@@ -7,47 +7,19 @@ import { describe, expect, test } from "bun:test"
 const corePackagePaths: readonly string[] = [
   "packages/utils",
   "packages/model-core",
-  "packages/omo-config-core",
-  "packages/delegate-core",
-  "packages/prompts-core",
-  "packages/rules-engine",
-  "packages/agents-md-core",
   "packages/lsp-core",
   "packages/mcp-stdio-core",
-  "packages/mcp-client-core",
-  "packages/comment-checker-core",
-  "packages/hashline-core",
-  "packages/tmux-core",
-  "packages/team-core",
-  "packages/openclaw-core",
   "packages/boulder-state",
-  "packages/isolation-core",
-  "packages/memory-core",
-  "packages/telemetry-core",
-  "packages/claude-code-compat-core",
-  "packages/skills-loader-core",
 ] as const
 
 const mcpPackagePaths: readonly string[] = [
-  "packages/ast-grep-mcp",
-  "packages/git-bash-mcp",
-  "packages/lsp-daemon",
   "packages/lsp-tools-mcp",
 ] as const
 const adapterPackagePaths: readonly string[] = [
-  "packages/omo-codex",
-  "packages/omo-senpi",
-  "packages/senpi-task",
-  "packages/senpi-desktop-engine",
-  "packages/senpi-desktop-prelude",
-  "packages/senpi-desktop-protocol",
-  "packages/senpi-desktop-service",
-  "packages/senpi-desktop-tool",
   "packages/omo-opencode",
-  "packages/omo-native",
 ] as const
 const skillPackagePaths: readonly string[] = ["packages/shared-skills"] as const
-const shimSourceRoots: readonly string[] = ["packages/omo-opencode/src", "packages/omo-codex/src"] as const
+const shimSourceRoots: readonly string[] = ["packages/omo-opencode/src"] as const
 const reExportShimFirstLinePattern = /^export (\*|\{).*from ["'](@oh-my-opencode\/[^/"']+)/
 
 const layerRanks = {
@@ -187,12 +159,8 @@ function unclassifiedRootPackageWorkspaces(workspaces: readonly string[]): reado
   return workspaces.filter((path) => path.startsWith("packages/") && !isManagedWorkspacePackage(path)).toSorted()
 }
 
-function isNestedCodexPluginPackage(path: string): boolean {
-  return path.startsWith("packages/omo-codex/plugin/")
-}
-
 function isRootManagedTypecheckPackage(path: string): boolean {
-  return !isNestedCodexPluginPackage(path)
+  return true
 }
 
 function packageLayer(path: string): keyof typeof layerRanks | undefined {
@@ -232,9 +200,6 @@ describe("package registration audit", () => {
     const expectedDevDependencyNames = (
       await Promise.all(
         managedWorkspacePaths
-          // omo-opencode stays linked because the Senpi build imports its config-migration export.
-          // omo-native publishes under its own npm name and is not an internal workspace devDependency.
-          .filter((path) => path !== "packages/omo-native")
           .map((path) => readManifest(join(path, "package.json")).then((manifest) => manifest.name)),
       )
     ).toSorted()
@@ -329,24 +294,4 @@ describe("package registration audit", () => {
     expect(reverseEdges).toEqual([])
   })
 
-  test("#given exact re-export shim scan #when inventory docs are checked #then total targets and every path are present", async () => {
-    // given
-    const docPath = "docs/reference/re-export-shim-inventory.md"
-    const [doc, shims] = await Promise.all([readFile(docPath, "utf8"), collectReExportShims()])
-
-    // when
-    const totalMatch = /Total shim exports found: (\d+)\./.exec(doc)
-    if (totalMatch?.[1] === undefined) throw new Error(`${docPath} is missing the total shim count`)
-
-    const documentedTotal = Number.parseInt(totalMatch[1], 10)
-    const targetPackages = [...new Set(shims.map((shim) => shim.targetPackage))].toSorted()
-    const missingTargetPackages = targetPackages.filter((targetPackage) => !doc.includes(`\`${targetPackage}\``))
-    const missingPaths = shims.map((shim) => shim.path).filter((path) => !doc.includes(`\`${path}\``))
-
-    // then
-    expect(doc).toContain("Re-export Shim Inventory")
-    expect(documentedTotal).toBe(shims.length)
-    expect(missingTargetPackages).toEqual([])
-    expect(missingPaths).toEqual([])
-  }, { timeout: 20_000 })
 })

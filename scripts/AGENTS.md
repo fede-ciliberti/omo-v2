@@ -1,38 +1,35 @@
-# scripts/ - Root Node Helpers
+# scripts/ - Root Dev Gates
 
 ## OVERVIEW
 
-Small Node ESM helpers that are intentionally separate from the primary Bun/TypeScript automation in singular `script/`.
+Small dev gates that are intentionally separate from the primary Bun/TypeScript automation in singular `script/`. Each gate ships a bash and a PowerShell variant; `gate-fixtures/` holds the clean/dirty sample trees the gates are exercised against.
 
 ## WHERE TO LOOK
 
 | File | Purpose |
 |------|---------|
-| `check-third-party-notices.mjs` | Validate third-party notice coverage for source and shipped payloads; `parseNpmPackJson` normalizes npm 11 (array) and npm 12 (keyed object) `npm pack --dry-run --json` manifests |
-| `third-party-notice-requirements.mjs` | Declarative notice requirements and path/package matching |
-| `check-third-party-notices.test.mjs` | Node test coverage for spawn invocation resolution (Windows/non-Windows) and `parseNpmPackJson` (npm 11 array, npm 12 keyed, malformed and ambiguous rejection) |
+| `gate-any.sh` / `gate-any.ps1` | Fail when `: any` type suppressions appear in source under the target directory |
+| `gate-deps.sh` / `gate-deps.ps1` | Fail on forbidden `@opencode-ai/*` deps and on `@opencode/*` deps not pinned exactly |
+| `gate-v1-imports.sh` / `gate-v1-imports.ps1` | Fail when stale `@opencode-ai/*` imports remain in source |
+| `gate-fixtures/` | Clean and dirty sample trees used to exercise the gates |
 
 ## COMMANDS
 
 ```bash
-node --test scripts/check-third-party-notices.test.mjs
-node scripts/check-third-party-notices.mjs
-node scripts/check-third-party-notices.mjs --ship
+bash scripts/gate-any.sh
+bash scripts/gate-deps.sh
+bash scripts/gate-v1-imports.sh
 ```
 
-`bun run test:codex` invokes the `--ship` check after building the Codex payload. Release workflows also rely on this surface before publication.
-
-The checker test covers spawn invocation resolution (Windows/non-Windows) and `parseNpmPackJson` manifest parsing (npm 11/12 formats, malformed and ambiguous payloads); it does not cover notice discovery or failure cases. The default checker command is not a claim that the checker currently passes.
+Each gate defaults to `packages/` and accepts an optional target directory argument.
 
 ## CONVENTIONS
 
-- Keep these files plain Node ESM; they run in packaging and compatibility flows that should not depend on Bun APIs.
-- Put general build, release, QA, and repository-invariant automation in `script/`, not here.
-- Add notice requirements declaratively in `third-party-notice-requirements.mjs`; keep traversal and reporting in the checker.
-- Error output must identify the missing requirement or unexpected shipped path without exposing credentials or environment dumps.
+- Keep these files plain shell/PowerShell; they are ad-hoc developer gates, not part of the build pipeline.
+- Put build, release, QA, and repository-invariant automation in `script/`, not here.
+- Error output names the offending file and rule without exposing credentials or environment dumps.
 
 ## ANTI-PATTERNS
 
-- Do not move these helpers into `script/` without updating package scripts, CI, and published-path assumptions.
-- Do not skip the `--ship` mode when changing the Codex or npm payload.
-- Do not duplicate third-party package rules inside tests; test the exported requirement table.
+- Do not move these helpers into `script/` without updating every caller.
+- Do not duplicate gate rules inside tests; exercise the shipped scripts against `gate-fixtures/`.

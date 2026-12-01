@@ -12,9 +12,5 @@ if [ -d /mnt/host/opencode-config ]; then
   mkdir -p "$HOME/.config/opencode"
   rsync -a "${excludes[@]}" /mnt/host/opencode-config/ "$HOME/.config/opencode/" 2>/dev/null || true
 fi
-if [ -d /mnt/host/codex ]; then
-  mkdir -p "$HOME/.codex"
-  rsync -a "${excludes[@]}" /mnt/host/codex/ "$HOME/.codex/" 2>/dev/null || true
-fi
 
 exec "$@"

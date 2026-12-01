@@ -8,7 +8,6 @@ describe("web terminal visual QA guidance", () => {
     const centralDoc = readFileSync(new URL("docs/reference/web-terminal-visual-qa.md", repo), "utf8")
     const pointerFiles = [
       ".agents/skills/opencode-qa/SKILL.md",
-      ".agents/skills/codex-qa/SKILL.md",
     ] as const
 
     // when
@@ -38,7 +37,6 @@ describe("web terminal visual QA guidance", () => {
       "docs/reference/web-terminal-visual-qa.md",
       "packages/shared-skills/skills/git-master/SKILL.md",
       ".agents/skills/work-with-pr/SKILL.md",
-      ".opencode/skills/work-with-pr/SKILL.md",
     ] as const
 
     // when

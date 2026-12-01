@@ -13,8 +13,8 @@ import { join } from "node:path"
  *
  * Regression pinned (2026-09-04, beta.41): a retry after a failed publish found the FIRST attempt's
  * `release: v5.0.0-beta.41` commit by message grep and handed that stale SHA to the publish child.
- * That commit sat behind dev, so its tree lacked every fix merged since (the senpi 2026.9.4-3 pin
- * among them). Only gate-reuse's "no successful CI on that SHA" refusal kept the wrong tree off npm.
+ * That commit sat behind dev, so its tree lacked every fix merged since (a dependency pin among
+ * them). Only gate-reuse's "no successful CI on that SHA" refusal kept the wrong tree off npm.
  */
 
 const workflowPath = new URL("../.github/workflows/publish.yml", import.meta.url)

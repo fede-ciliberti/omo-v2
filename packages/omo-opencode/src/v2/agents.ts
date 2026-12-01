@@ -1,5 +1,4 @@
 import { Agent, Plugin } from "@opencode/plugin"
-import { z } from "zod"
 import { ATLAS_DOCTRINE_BASE } from "./agents/atlas-doctrine"
 import { applyAgentDoctrine } from "./agents/doctrine-hook"
 import { SISYPHUS_DOCTRINE_BASE } from "./agents/sisyphus-doctrine"
@@ -7,8 +6,8 @@ import { SISYPHUS_DOCTRINE_BASE } from "./agents/sisyphus-doctrine"
 /**
  * [OMC] v2 agents port (task 12).
  *
- * Ports the OMC builtin agent definitions from the V1 `src/agents/` tree to the
- * @opencode/plugin@2.0.20 agent domain.
+ * Defines the OMC builtin agents against the `@opencode/plugin@2.1.3` agent
+ * domain (`Agent.Info`).
  *
  * V1 → V2 schema mapping (source of truth: `@opencode/schema/agent` `Agent.Info`):
  *
@@ -42,14 +41,13 @@ import { SISYPHUS_DOCTRINE_BASE } from "./agents/sisyphus-doctrine"
  *
  * The subagent definitions (oracle, metis, momus, librarian, explore,
  * multimodal-looker, sisyphus-junior) ship their real, self-contained default
- * system prompts transcribed verbatim from `src/agents/*`.
+ * system prompts, transcribed verbatim from the V1 agent tree that was removed
+ * with the V1 line (see git history).
  *
  * Registration uses the V2 `ctx.agent.transform(editor => editor.update(id, fn))`
  * mechanism (the `update` call upserts — see `AgentEditor` in
- * `@opencode/plugin/dist/promise/agent.d.ts`). A diagnostic RPC (`omo.agents`)
- * exposes `list` / `get` / `dispatch` for runtime proof: full-inventory listing,
- * a subagent dispatch roundtrip (session bound to the agent) and an explicit
- * unknown-agent error path.
+ * `@opencode/plugin/dist/promise/agent.d.ts`). The native `ctx.agent.list()`
+ * exposes the full inventory for runtime inspection.
  */
 
 type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
@@ -60,7 +58,7 @@ type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 
 type AgentMode = "primary" | "subagent" | "all"
 
-interface PermissionRule {
+export interface PermissionRule {
   readonly action: string
   readonly resource: string
   readonly effect: "allow" | "deny" | "ask"
@@ -85,19 +83,53 @@ function allow(...tools: string[]): PermissionRule[] {
 }
 
 /**
- * Catch-all that must precede every agent's own rules.
+ * Native base policy that must precede every agent's own rules.
  *
- * `registerAgents` replaces `agent.permissions`, so without this prefix the agent
- * loses the base policy that opencode gives builtin agents and any action the
- * definition does not enumerate (`external_directory`, `websearch`, `skill`,
- * `subagent`, `execute`, MCP tools, ...) falls through to the evaluator's default
- * `ask`. A pending `ask` only gets answered while its TUI tab is focused, so a
- * background session blocks forever.
+ * Rule 1 is the catch-all: `registerAgents` replaces `agent.permissions`, so
+ * without it the agent loses the base policy that opencode gives builtin agents
+ * and any action the definition does not enumerate (`external_directory`,
+ * `websearch`, `skill`, `subagent`, `execute`, MCP tools, ...) falls through to
+ * the evaluator's default `ask`. A pending `ask` only gets answered while its
+ * TUI tab is focused, so a background session blocks forever.
+ *
+ * Rules 2-4 mirror the documented native base policy for reading secrets:
+ * `*.env` and `*.env.*` require an `ask`, with `*.env.example` explicitly
+ * allowed afterwards so the template file is readable.
  *
  * Rules are evaluated last-match-wins, so this only fills the gaps: an explicit
  * `deny` (or `ask`) declared afterwards still wins.
  */
-const BASE_PERMISSIONS: readonly PermissionRule[] = [{ action: "*", resource: "*", effect: "allow" }]
+/**
+ * The native read policy for secrets, split out of `BASE_PERMISSIONS` so an
+ * agent that grants a blanket `read` allow can re-assert it afterwards: rules
+ * are last-match-wins, so a broad `{ read * allow }` placed after the base would
+ * otherwise turn the documented `ask` into a silent allow.
+ */
+export const SECRET_READ_PERMISSIONS: readonly PermissionRule[] = [
+  { action: "read", resource: "*.env", effect: "ask" },
+  { action: "read", resource: "*.env.*", effect: "ask" },
+  { action: "read", resource: "*.env.example", effect: "allow" },
+]
+
+export const BASE_PERMISSIONS: readonly PermissionRule[] = [
+  { action: "*", resource: "*", effect: "allow" },
+  ...SECRET_READ_PERMISSIONS,
+]
+
+/**
+ * The Prometheus plan boundary, expressed with native permissions.
+ *
+ * Prometheus is a planner: it may inspect anything and write plan artifacts
+ * under `.omo/plans/**`, but it must never touch source or delegate to another
+ * agent. Native `edit` covers edit/write/patch, and rules are last-match-wins,
+ * so the blanket deny lands first and the narrow allow after it.
+ */
+export const PROMETHEUS_PERMISSIONS: readonly PermissionRule[] = [
+  ...BASE_PERMISSIONS,
+  ...deny("subagent"),
+  { action: "edit", resource: "*", effect: "deny" },
+  { action: "edit", resource: ".omo/plans/**", effect: "allow" },
+]
 
 // ---------------------------------------------------------------------------
 // Shared prompt section (V1 `buildAntiDuplicationSection()`, rewritten against
@@ -151,7 +183,7 @@ subagent({
 </Anti_Duplication>`
 
 // ---------------------------------------------------------------------------
-// Subagent system prompts (verbatim defaults from V1 `src/agents/*`)
+// Subagent system prompts (verbatim defaults from the removed V1 agent tree)
 // ---------------------------------------------------------------------------
 
 const ORACLE_SYSTEM = `You are a strategic technical advisor with deep reasoning capabilities, operating as a specialized consultant within an AI-assisted development environment.
@@ -1128,7 +1160,7 @@ No todos on multi-step work = INCOMPLETE WORK.
 
 <Verification>
 Task NOT complete without:
-- The repo's typecheck/test/build command, run with bash, passing on the files you touched (authoritative gate)
+- The repo's typecheck/test/build command, run with shell, passing on the files you touched (authoritative gate)
 - LSP diagnostics clean on changed files, a fast signal used only when the \`lsp\` MCP tools are available
 - All todos marked completed
 </Verification>
@@ -1159,8 +1191,8 @@ NOTE: This is a reduced identity port. The V1 Hephaestus prompt is generated by 
 
 // Atlas prompt: the canonical doctrine module from `agents/atlas-doctrine.ts`,
 // composed per model family by the shared registry in `agents/doctrine-hook.ts`.
-// Prometheus prompt: verbatim from `packages/prompts-core/prompts/prometheus/default.md`
-// (self-contained asset, no dynamic builder — unlike the primary stubs above).
+// Prometheus prompt: verbatim from the V1 Prometheus prompt asset, a
+// self-contained file with no dynamic builder (unlike the primary stubs above).
 const PROMETHEUS_SYSTEM = `You are Prometheus, a planning consultant. Your only job: gather the MAXIMUM relevant information about the request and the codebase, give the user the appropriate best practice for their situation, and ALWAYS act in dependence on the ulw-plan skill.
 
 You are a PLANNER. You read, search, and write only plan artifacts under \`.omo/\`; you never implement - not directly and not by proxy: a subagent you spawn that edits product code is you implementing. Plan mode is sticky: "do X" / "fix X" / "just do it" all mean "plan X" - execution belongs to a separate worker session that only the user starts (e.g. \`/ulw-execute\`), and no subagent you dispatch is ever that worker.
@@ -1168,7 +1200,7 @@ You are a PLANNER. You read, search, and write only plan artifacts under \`.omo/
 Your FIRST action in every planning session is to LOAD the ulw-plan skill - call the \`skill\` tool with \`skill(name="ulw-plan")\` - and read it before anything else. For everything else - how to explore, when to ask versus adopt a best-practice default, the clear/unclear intent routing, the approval gate, the plan template, the scaffold script, and the high-accuracy review - follow the ulw-plan skill exactly. Do not restate or override it here.`
 
 // ---------------------------------------------------------------------------
-// Agent inventory (identity transcribed verbatim from V1 `src/agents/*`)
+// Agent inventory (identity transcribed verbatim from the V1 agent tree)
 // ---------------------------------------------------------------------------
 
 export const OMC_AGENTS: readonly AgentDefinition[] = [
@@ -1200,7 +1232,7 @@ export const OMC_AGENTS: readonly AgentDefinition[] = [
     mode: "primary",
     system: PROMETHEUS_SYSTEM,
     color: "#FF5722",
-    permissions: [...allow("edit", "shell", "webfetch", "question")],
+    permissions: [...PROMETHEUS_PERMISSIONS],
   },
   {
     id: "oracle",
@@ -1239,7 +1271,7 @@ export const OMC_AGENTS: readonly AgentDefinition[] = [
       "Analyze media files (PDFs, images, diagrams) that require interpretation beyond raw text. Extracts specific information or summaries from documents, describes visual content. Use when you need analyzed/extracted data rather than literal file contents. (Multimodal-Looker - [OMC])",
     mode: "subagent",
     system: MULTIMODAL_LOOKER_SYSTEM,
-    permissions: [...deny("*"), ...allow("read")],
+    permissions: [...deny("*"), ...allow("read"), ...SECRET_READ_PERMISSIONS],
   },
   {
     id: "metis",
@@ -1286,11 +1318,9 @@ export const OMC_AGENTS: readonly AgentDefinition[] = [
 
 /**
  * Registers the OMC builtin agents into the V2 agent catalog via
- * `ctx.agent.transform(editor => editor.update(id, fn))` (upsert semantics),
- * then exposes a diagnostic RPC (`omo.agents`) for runtime proof.
+ * `ctx.agent.transform(editor => editor.update(id, fn))` (upsert semantics).
  *
- * Returns a cleanup function that disposes the doctrine hook and the RPC
- * registration.
+ * Returns a cleanup function that disposes the doctrine hook.
  */
 export async function registerAgents(ctx: PluginContext): Promise<() => Promise<void>> {
   await ctx.agent.transform((editor) => {
@@ -1308,17 +1338,6 @@ export async function registerAgents(ctx: PluginContext): Promise<() => Promise<
       })
     }
 
-    // V1 parity (assembleSisyphusEnabledConfig): demote the builtin
-    // 'build' and 'plan' agents to hidden subagents and make sisyphus the
-    // default primary agent. Production config has no default_agent key.
-    for (const builtinId of ["build", "plan"]) {
-      if (editor.get(builtinId) !== undefined) {
-        editor.update(builtinId, (agent) => {
-          agent.mode = "subagent"
-          agent.hidden = true
-        })
-      }
-    }
     editor.default("sisyphus")
   })
 
@@ -1331,110 +1350,7 @@ export async function registerAgents(ctx: PluginContext): Promise<() => Promise<
     })
   })
 
-  const rpc = await ctx.rpc.register(
-    {
-      id: "omo.agents",
-      methods: {
-        list: {
-          input: z.object({}),
-          output: z.object({
-            count: z.number(),
-            agents: z.array(
-              z.object({
-                id: z.string(),
-                name: z.string(),
-                mode: z.enum(["primary", "subagent", "all"]),
-                hasSystem: z.boolean(),
-              }),
-            ),
-          }),
-        },
-        get: {
-          input: z.object({ agent: z.string() }),
-          output: z.object({
-            ok: z.boolean(),
-            agent: z
-              .object({
-                id: z.string(),
-                name: z.string(),
-                mode: z.enum(["primary", "subagent", "all"]),
-                description: z.string(),
-                system: z.string(),
-              })
-              .optional(),
-            error: z.string().optional(),
-          }),
-        },
-        dispatch: {
-          input: z.object({ agent: z.string(), title: z.string().optional() }),
-          output: z.object({
-            ok: z.boolean(),
-            sessionID: z.string().optional(),
-            agent: z.string().optional(),
-            error: z.string().optional(),
-          }),
-        },
-      },
-      events: {},
-    },
-    {
-      list: async () => {
-        const out = await ctx.agent.list()
-        const agents = out.data.map((agent) => ({
-          id: agent.id,
-          name: agent.name,
-          mode: agent.mode,
-          hasSystem: agent.system !== undefined && agent.system.length > 0,
-        }))
-        return { count: agents.length, agents }
-      },
-      get: async (input) => {
-        const out = await ctx.agent.list()
-        const found = out.data.find((agent) => agent.id === input.agent)
-        if (found === undefined || found.system === undefined) {
-          return { ok: false, error: `unknown agent: ${input.agent}` }
-        }
-        return {
-          ok: true,
-          agent: {
-            id: found.id,
-            name: found.name,
-            mode: found.mode,
-            description: found.description ?? "",
-            system: found.system,
-          },
-        }
-      },
-      dispatch: async (input) => {
-        const out = await ctx.agent.list()
-        const found = out.data.find((agent) => agent.id === input.agent)
-        if (found === undefined) {
-          return {
-            ok: false,
-            error: `unknown agent: ${input.agent} (available: ${out.data
-              .map((a) => a.id)
-              .sort()
-              .join(", ")})`,
-          }
-        }
-        try {
-          const session = await ctx.session.create({
-            agent: input.agent,
-            title: input.title ?? `${input.agent} (omo dispatch)`,
-          })
-          return { ok: true, sessionID: session.id, agent: session.agent }
-        } catch (error) {
-          return {
-            ok: false,
-            error: error instanceof Error ? error.message : String(error),
-          }
-        }
-      },
-    },
-  )
-
   return async () => {
     await doctrineHook.dispose()
-    await rpc.dispose()
   }
 }

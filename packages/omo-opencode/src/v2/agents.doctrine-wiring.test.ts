@@ -25,10 +25,14 @@ type ContextHookInput = {
   options: Record<string, unknown>
 }
 
-function makeContext() {
+function makeContext(initialAgents: AgentRecord[] = []) {
   const agents = new Map<string, AgentRecord>()
   const hooks = new Map<string, (input: ContextHookInput) => void>()
   const disposals: string[] = []
+
+  for (const agent of initialAgents) {
+    agents.set(agent.id, { ...agent })
+  }
 
   const editor = {
     update(id: string, fn: (agent: AgentRecord) => void) {
@@ -60,13 +64,6 @@ function makeContext() {
           },
         }
       },
-    },
-    rpc: {
-      register: async () => ({
-        dispose: async () => {
-          disposals.push("rpc")
-        },
-      }),
     },
   }
 
@@ -179,7 +176,24 @@ describe("registerAgents doctrine wiring", () => {
     expect(Object.keys(input.options)).toHaveLength(0)
   })
 
-  test("#given a registered plugin #when the cleanup runs #then the doctrine hook and the RPC are both disposed", async () => {
+  test("#given the native build and plan agents #when agents register #then they stay primary and visible", async () => {
+    // given
+    const { ctx, agents } = makeContext([
+      { id: "build", name: "build", mode: "primary", hidden: false },
+      { id: "plan", name: "plan", mode: "primary", hidden: false },
+    ])
+
+    // when
+    await registerAgents(ctx as never)
+
+    // then
+    expect(agents.get("build")?.mode).toBe("primary")
+    expect(agents.get("build")?.hidden).toBe(false)
+    expect(agents.get("plan")?.mode).toBe("primary")
+    expect(agents.get("plan")?.hidden).toBe(false)
+  })
+
+  test("#given a registered plugin #when the cleanup runs #then the doctrine hook is disposed", async () => {
     // given
     const { ctx, disposals } = makeContext()
     const cleanup = await registerAgents(ctx as never)
@@ -188,6 +202,6 @@ describe("registerAgents doctrine wiring", () => {
     await cleanup()
 
     // then
-    expect(disposals).toEqual(["session:context", "rpc"])
+    expect(disposals).toEqual(["session:context"])
   })
 })

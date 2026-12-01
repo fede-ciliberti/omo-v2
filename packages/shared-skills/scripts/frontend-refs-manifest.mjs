@@ -39,7 +39,6 @@ export const tasteSkillFiles = {
 	"brutalist-skill.md": "skills/brutalist-skill/SKILL.md",
 	"soft-skill.md": "skills/soft-skill/SKILL.md",
 	"redesign-skill.md": "skills/redesign-skill/SKILL.md",
-	"image-to-code-skill.md": "skills/image-to-code-skill/SKILL.md",
 	"output-skill.md": "skills/output-skill/SKILL.md",
 	"stitch-skill.md": "skills/stitch-skill/SKILL.md",
 	"imagegen-frontend-web.md": "skills/imagegen-frontend-web/SKILL.md",

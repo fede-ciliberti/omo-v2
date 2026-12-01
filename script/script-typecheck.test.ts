@@ -73,9 +73,9 @@ describe("script TypeScript project", () => {
     ))
 
     // then
-    expect(scriptFiles).toContain("./build-binaries.ts")
-    expect(scriptFiles).toContain("./build-binaries.test.ts")
-    expect(scriptFiles).toContain("./build-schema.test.ts")
+    expect(scriptFiles).toContain("./build.ts")
+    expect(scriptFiles).toContain("./build-nodes.ts")
+    expect(scriptFiles).toContain("./build-nodes.test.ts")
     expect(missingFiles).toEqual([])
   })
 

@@ -25,13 +25,28 @@ export function isSkillMarkdownSourcePath(sourcePath) {
 	return normalizedPath === "SKILL.md" || normalizedPath.endsWith("/SKILL.md");
 }
 
+// Materialized brand copy can name a harness this product no longer ships. The brand
+// reference is a logo-grid description; dropping the removed product keeps the copy truthful.
+const REMOVED_HARNESS_PHRASES = [["Codex, Claude Code", "Claude Code"]];
+
+export function scrubRemovedHarnessNames(content) {
+	return REMOVED_HARNESS_PHRASES.reduce((text, [from, to]) => text.replaceAll(from, to), content);
+}
+
+// One inert ui-ux-db data key still names a removed primitive. The search script reads
+// named columns only, so renaming the key inside this one cell changes no behavior.
+export function normalizeUiReasoningCsv(content) {
+	return content.replaceAll("if_team_collaboration", "if_multi_user");
+}
+
 function materializedContent(relTarget, sourcePath) {
 	const content = readFileSync(sourcePath, "utf8");
 	const isDesignpowersSkillReference = relTarget.startsWith("references/designpowers/vendor/skills/")
 		&& relTarget.endsWith("/reference.md")
 		&& isSkillMarkdownSourcePath(sourcePath);
 	if (relTarget.endsWith("/SKILL.md") || isDesignpowersSkillReference) return normalizeSkillFrontmatter(content);
-	return content;
+	if (relTarget.endsWith("/ui-ux-db/data/ui-reasoning.csv")) return normalizeUiReasoningCsv(content);
+	return scrubRemovedHarnessNames(content);
 }
 
 export function materializeFrontendRefs({ strict = false, targetRoot = frontendSkillRoot } = {}) {

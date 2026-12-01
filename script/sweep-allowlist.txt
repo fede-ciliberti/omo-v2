@@ -1,0 +1,64 @@
+# sweep-allowlist.txt
+#
+# Reviewed exceptions for the stale-identifier and native-first sweep
+# (plan .omo/plans/native-first-cleanup-v2.md, task 32). Every line names one
+# path (exact file or `dir/**`) and the concrete reason the hit is not a dead
+# reference to a removed harness. The sweep fails when a hit matches no line.
+#
+# Format: <path>\t<reason>   ('#' starts a comment)
+#
+# Gates covered (see .omo/evidence/native-first-cleanup-v2/task-32-sweep.txt):
+#   G1 dead identifiers: update_goal|create_goal|get_goal|background_task|
+#      background_output|background_cancel|omc.todos|ralph|todo-continuation
+#   G5 multi-harness tokens: codex|senpi|lazycodex|omo-native|git-bash|
+#      lsp-daemon|ast-grep-mcp
+
+# --- the allowlist itself ---------------------------------------------------
+script/sweep-allowlist.txt	This file names every swept token in its header and reasons; it is the review artifact, not a reference
+
+# --- model and provider identifiers (not the removed harness packages) ------
+packages/model-core/fixtures/model-capabilities.generated.json	Generated models.dev capability data: OpenAI "codex" model ids (gpt-5.x-codex, codex-mini) and the codex provider row
+packages/omo-opencode/scripts/generate-opengateway-models.ts	Model-id family rule: exempts the "gpt-5.x-codex" variants from the retired point-release ban
+packages/omo-opencode/scripts/generate-opengateway-models.test.ts	Tests for that model-id family rule
+packages/omo-opencode/scripts/AGENTS.md	Documents the "-codex model-id variants" screening for the OpenGateway generator
+packages/omo-opencode/src/v2/agents/model-family.ts	GPT native-family regex includes the gpt-5.x-codex model ids
+packages/omo-opencode/src/v2/agents.ts	Hephaestus agent description names the GPT Codex model
+packages/model-core/src/model-error-classifier-usage-limit.test.ts	Classifier fixture body labelled "Codex usage_limit_reached" (an upstream provider message)
+
+# --- config-file contract of the kept, vendored LSP MCP --------------------
+packages/lsp-core/src/request-context.ts	".codex/lsp-client.json" is the config filename the vendored lsp-tools-mcp server reads; a config contract, not a harness import
+packages/lsp-core/src/request-context.test.ts	Fixtures for the same LSP config contract
+packages/lsp-core/src/missing-dependency-result.test.ts	Fixtures for the same LSP config contract
+packages/lsp-core/src/lsp/server-resolution-local-binary.test.ts	Fixture for the same LSP config contract
+packages/lsp-core/AGENTS.md	Documents the same .codex/lsp-client.json config contract
+packages/lsp-tools-mcp/**	Vendored third-party Node LSP MCP server (npm + vitest, not a workspace member); out of scope and never hand-edited
+
+# --- backward compatibility: reading state written by earlier editions -----
+packages/boulder-state/src/storage/shared.ts	SessionPlatform union + prefix regex normalize legacy codex:/senpi: session ids so existing boulder.json state stays readable
+packages/boulder-state/index.d.ts	Public declaration of the same normalizer
+packages/boulder-state/test/normalize-session-id.test.ts	Backward-compat tests for the legacy prefixes
+packages/boulder-state/src/read-state.test.ts	Backward-compat tests for the legacy prefixes
+packages/boulder-state/src/stale-work.test.ts	Backward-compat tests using senpi:-prefixed legacy session ids
+packages/utils/src/prompt-async-gate/pending-tool-turn.test.ts	Tool-output fixture carries a legacy codex:sess_abc session id to prove prefix-tolerant parsing
+
+# --- vendored-content normalization (rewrites, not references) -------------
+packages/shared-skills/scripts/materialize-frontend-refs.mjs	Rewrites vendored upstream prose that still names the retired harness ("Codex, Claude Code" -> "Claude Code")
+packages/shared-skills/materialize-frontend-refs.test.ts	Tests for that rewrite table
+packages/shared-skills/index.mjs	Skill-root probe understands the marketplace layout (plugins/omo/skills); path logic only
+packages/shared-skills/shared-skills-root-path.test.ts	Tests for that layout probe
+
+# --- intentional negative assertions (absence is the contract) -------------
+packages/omo-opencode/src/v2/tool-surface.test.ts	Asserts background_task/background_output/background_cancel are NOT registered
+packages/omo-opencode/src/v2/agents.subagent-protocol.test.ts	Asserts background_output is not offered to agents
+script/build-nodes.test.ts	Asserts the retired build node ids (cli, codex-plugin, senpi-plugin, ...) are absent
+
+# --- repo automation whose subject is the npm surface / package-web list ---
+script/generate-changelog.ts	Filters historical commit subjects that named the retired surface out of user-facing release notes
+script/generate-changelog.test.ts	Cases for that historical-subject filter
+script/stats.test.ts	Asserts the npm package list owned by packages/web (out of scope), which still lists lazycodex-ai
+script/tracked-evidence-paths-audit.test.ts	Path-shape fixtures for the evidence-path detector; package-prefixed names are arbitrary
+
+# --- committed historical fixtures and release history ---------------------
+.omo/fixtures/releases.json	Committed historical release-body fixture consumed by the changelog tests
+CHANGELOG.md	Release history: records past releases and is never rewritten
+changes.md	Rolling release-note history; same rule

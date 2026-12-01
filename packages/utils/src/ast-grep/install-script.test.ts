@@ -139,7 +139,7 @@ describe("runAstGrepSkillInstall", () => {
       platform: "win32",
       skillDir: "C:\\skills\\ast-grep",
       spawnProcess,
-      targetDir: "C:\\Users\\test\\.codex\\runtime\\ast-grep\\win32-x64",
+      targetDir: "C:\\Users\\test\\.omo\\runtime\\ast-grep\\win32-x64",
     })
 
     // then

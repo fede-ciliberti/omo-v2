@@ -232,9 +232,6 @@ def omo_runtime_binary() -> Optional[Path]:
     slug = omo_runtime_slug()
     candidates: list[Path] = []
 
-    codex_home = os.environ.get("CODEX_HOME")
-    if codex_home:
-        candidates.append(Path(codex_home) / "runtime" / "ast-grep" / slug / binary_name)
     candidates.append(Path.home() / ".omo" / "runtime" / "ast-grep" / slug / binary_name)
 
     for path in candidates:

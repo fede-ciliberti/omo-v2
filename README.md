@@ -1,126 +1,186 @@
-# omo-v2 — Oh My OpenCode, ported to OpenCode V2
+# oh-my-opencode — a native-first OpenCode v2 plugin
 
-> **Fork of [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent)** (base commit `d1317056`, tag `v5.1.4`).
-> Licensed under the [Sustainable Use License 1.0](./LICENSE.md) — maintained as an internal-use port for [zrouter](https://zrouter.dev) tooling.
-> Upstream README, history, and all notices are preserved in the upstream repository and in this fork's git history (see [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md) and [docs/provenance.md](./docs/provenance.md)).
+> Fork of [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent),
+> licensed under the [Sustainable Use License 1.0](./LICENSE.md) and maintained as an
+> internal-use build. Upstream notices are preserved in [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).
 
-This repository ports the **OMC plugin** (`packages/omo-opencode`) from the OpenCode V1 plugin
-contract (`@opencode-ai/plugin` 1.18.x) to the **official OpenCode V2 plugin API**:
+This repository is an **OpenCode v2 plugin**, not a harness of its own. It composes four
+registration surfaces over the native plugin API — agents, skills, MCP servers and commands —
+and then steps out of the way. Orchestration, the goal loop, the todo list, the permission
+model, the subagent primitive and the TUI all belong to OpenCode itself.
 
-- `@opencode/plugin@2.0.20` (exact, pinned — `Plugin.define`, `ctx.*` domains, TUI Context)
-- `@opencode/client@2.0.20` (exact, pinned — `OpenCode.make`, `Service`)
-- `@opencode/cli@2.0.20` (exact, pinned — the host used for all verification)
+That split is deliberate: the plugin adds the OMC agent roster and the project knowledge
+bundle, and never re-implements a native primitive that already exists.
 
-The fork is **V2-only**: all V1-line source (2,493 files) was removed after the port was complete
-(task 18). The upstream V1 implementation remains available at the upstream repository and in this
-fork's git history.
+## Install
 
-## Status
+Add the package to the `plugins` array of your OpenCode v2 config (`opencode.json`):
 
-| Area | State |
-| --- | --- |
-| Plugin server entry (`Plugin.define` + RPC `omo.*`) | Ported, runtime-verified |
-| Tools (glob/grep) + hooks | Ported, runtime-verified |
-| Client migration (`@opencode-ai/sdk` → `@opencode/client`) | Ported, runtime-verified |
-| Agents (11 OMC agents incl. Prometheus + subagent dispatch, canonical Sisyphus orchestration doctrine and per-model-family overlays) | Ported, runtime-verified |
-| Orchestration (background tasks, continuation, todos) | Ported, runtime-verified |
-| MCP injection + skills resolution + config migration | Ported, runtime-verified |
-| Builtin slash commands (goal, refactor, ulw-execute, start-work, stop-continuation, remove-ai-slops, handoff, hyperplan) | Restored as V2 Markdown commands (`.agents/command/`) |
-| Boulder continuation (auto-resume open work plans) | New V2 module [`src/v2/boulder-continuation/`](./packages/omo-opencode/src/v2/boulder-continuation/AGENTS.md): triggers on `session.execution.succeeded`, injects a directive via `session.synthetic` (steer), loop guards; runtime-verified, **default off** |
-| TUI binding layer (sidebar, btw-side, native nudge) | Ported (real-terminal render = post-cutover observation item) |
-| Static gates (zero `@opencode-ai/*`, strict TS, pinned deps) | Green |
-| Runtime parity matrix | Rows for wiring/features (1-25) and for agent-doctrine fidelity (26-31), each with its evidence and its documented limitation. Current counts live in [docs/parity-matrix.md](./docs/parity-matrix.md), not here |
+```json
+{
+  "plugins": ["oh-my-opencode"]
+}
+```
 
-See [docs/parity-matrix.md](./docs/parity-matrix.md) for the full per-feature matrix with evidence.
+The package is published as `oh-my-opencode` and dual-published as `oh-my-openagent`
+(`exports["."].import` → `dist/index.js`).
 
-## Architecture
-
-The port lives in `packages/omo-opencode/src/v2/`:
-
-| Module | Responsibility |
-| --- | --- |
-| `index.ts` | `Plugin.define({ id: "oh-my-openagent", setup(ctx) })` — server entry; wires all domains, composite cleanup |
-| `tui-entry.ts` | TUI half (`id: "oh-my-openagent:tui"`) — resolved via package exports `./tui` (Host Entrypoints) |
-| `tools.ts` | `glob` / `grep` tools (native reimplementation) + 4 hooks (`ctx.tool/session/shell.hook`) + `omo.tools` RPC |
-| `client.ts` / `client-events.ts` | `OpenCode.make` / `Service.discover-ensure-stop` + V1→V2 event-name mapping |
-| `agents.ts` + `agents/` | 11 OMC agent definitions (`system`, `mode`, permissions) + `omo.agents` RPC (list/get/dispatch). `agents/` holds the canonical Sisyphus doctrine (`sisyphus-doctrine.ts`), the model-family resolver (`model-family.ts`), the per-family overlays (`family-overlays.ts`) and the request-shaping wiring (`doctrine-hook.ts`, registered as a `session.hook("context")`) |
-| `orchestration.ts` | Background task manager (spawn/collect/cancel) + todo continuation + `omo.orch` RPC |
-| `boulder-continuation/` | Work-plan auto-continuation: `succeeded` → reconcile → lookup → checklist → guards → `session.synthetic`; counters in `ctx.storage`; `omo.continuation` RPC. See [its AGENTS.md](./packages/omo-opencode/src/v2/boulder-continuation/AGENTS.md) |
-| `mcp.ts` / `skills.ts` | MCP server injection (`ctx.mcp.transform`) + skills-location fallback + `omo.mcp` / `omo.skill` RPC. The `lsp` server resolves the daemon from the repo (workspace or published layout) and passes CLI+version through `environment`, so it needs no environment variable |
-| `config-migration.ts` | Config/installer migration dry-run (V1 `tui.json` → V2 `cli.json` field mapping) |
-| `tui/` | TUI binding layer: `btw.ts`, `sidebar.ts` (slot `sidebar.content`), `session.ts`, `render.ts`, `native-nudge.ts` |
-
-Supporting V1-era modules kept in place (clean of `@opencode-ai/*`): `src/config-migration/`
-(exported to `omo-senpi` via package exports), `src/shared/`, `src/cli/doctor`, `src/features/tui-sidebar`.
-
-## Quickstart
-
-Requirements: [Bun](https://bun.sh) 1.3.x.
+To run this checkout instead of the published build:
 
 ```bash
 bun install
-bun run build          # emits dist/index.js, dist/tui-entry.js, dist/oh-my-opencode.schema.json
+bun run build
 ```
-
-Load the plugin into an OpenCode V2 host (config `plugins` array, absolute directory path):
 
 ```json
 {
-  "plugins": ["C:/absolute/path/to/this/repo"]
+  "plugins": ["/absolute/path/to/this/repo"]
 }
 ```
 
-The host resolves the server entry from `exports["."]/import` (`dist/index.js`) and the TUI entry
-from `exports["./tui"]` (`dist/tui-entry.js`).
+Restart the host after changing the config. A plugin loaded from a directory is resolved
+through the package `exports` map, so the build must exist before the host starts.
 
-**Boulder continuation is off by default.** To auto-resume work plans on turn end, use the
-encoded plugin form and enable it:
+There is no installer, no subcommand and no downloaded binary. The plugin is code the host
+imports.
 
-```json
-{
-  "plugins": [
-    { "package": "C:/absolute/path/to/this/repo", "options": { "boulder_continuation": { "enabled": true } } }
-  ]
-}
+## What the plugin registers
+
+| Surface | Registered by | Content |
+| --- | --- | --- |
+| Agents | `registerAgents` (`packages/omo-opencode/src/v2/agents.ts`) | The OMC roster with native permission rules; `sisyphus` becomes the default agent |
+| Skills | `registerSkills` (`packages/omo-opencode/src/v2/skills.ts`) | The project tree (`.agents/skills`), the packaged copy (`dist/content/skills`) and the shared bundle (`packages/shared-skills/skills`) |
+| MCP servers | `registerMcp` (`packages/omo-opencode/src/v2/mcp.ts`) | `websearch`, `context7`, `grep_app` and `lsp` |
+| Commands | `registerCommands` (`packages/omo-opencode/src/v2/commands.ts`) | The boulder bridge (`/start-work`, `/ulw-execute`, `/stop-continuation`) plus the packaged project commands in `.agents/command` |
+
+Each register is isolated in the entry point (`packages/omo-opencode/src/v2/index.ts`): a
+failure is logged and the remaining registers still run. Cleanup functions are composed and
+disposed in reverse order.
+
+## Agents
+
+The native `build` and `plan` agents stay untouched, primary and visible. On top of them the
+plugin registers the OMC roster, each with its own system prompt and native permission rules:
+
+| Agent | Mode | Role |
+| --- | --- | --- |
+| `sisyphus` | primary | Default orchestrator: plans with todos, sizes the search before exploring, delegates |
+| `hephaestus` | primary | Autonomous deep worker: explores, then completes the task end to end |
+| `prometheus` | primary | Planner in interview mode: writes `.omo/plans/*.md` and never implements |
+| `atlas` | primary | Executes a plan through the native `subagent` primitive until the list is done |
+| `oracle` | subagent | Read-only consultant for hard debugging and architecture calls |
+| `librarian` | subagent | External code and documentation research through GitHub, Context7 and web search |
+| `explore` | subagent | Parallel-friendly contextual grep over the local codebase |
+| `multimodal-looker` | subagent | Reads PDFs, images and diagrams that need interpretation |
+| `metis` | subagent | Pre-planning consultant that surfaces ambiguity and failure points |
+| `momus` | subagent | Reviews a plan for clarity, verifiability and completeness |
+| `sisyphus-junior` | subagent | Focused executor with the same discipline and no delegation |
+
+Permissions are native rules (`{ action, resource, effect }`, last match wins), not a parallel
+permission system. A base allow-all policy is prepended so unlisted actions keep the native
+default instead of hanging on an unanswered prompt, and `.env` reads keep their native `ask`.
+`prometheus` is the sharpest example: `edit` is denied everywhere except `.omo/plans/**`, and
+`subagent` is denied outright.
+
+## Workflow
+
+The loop is native. You set a goal with `/goal`, the plan agent writes a plan, the executor
+works through it with `todowrite` and `subagent`, and permissions decide what each step may
+touch. `todowrite` is a host primitive that the host gates off by default on OpenCode v2.4.3:
+opt in with `experimental.todo: true` in `opencode.json` or `OPENCODE_FLAGS=todo`.
+
+The plugin adds one thin hybrid bridge on top of that loop:
+
+- `/start-work` and `/ulw-execute` select or create the boulder work in `.omo/boulder.json`,
+  switch the session to `atlas`, set the native goal from the plan and prompt once. `plan`
+  and `worktree` arguments plus `--make-pr` / `--ship` delivery modes are parsed by the bridge.
+- `/stop-continuation` clears the native goal, interrupts the session and pauses the boulder
+  work.
+- On `session.idle`, when the native goal reports `complete`, every top-level plan checkbox is
+  `[x]` and the final verification wave is approved, the bridge completes the boulder work and
+  clears the goal. An open checkbox means the bridge does nothing.
+
+The bridge is the single writer of `.omo/boulder.json`: the agent only ever edits the plan.
+
+## MCP servers
+
+| Name | Kind | Notes |
+| --- | --- | --- |
+| `websearch` | remote | Exa by default; Tavily when a Tavily key is configured |
+| `context7` | remote | Library documentation; sends `CONTEXT7_API_KEY` when present |
+| `grep_app` | remote | Public code search |
+| `lsp` | local stdio | Spawns the vendored `packages/lsp-tools-mcp` entry directly, resolved from the workspace or published layout; stays disabled with an inert command when the entry cannot be found |
+
+User-level MCP servers configured in the host are left alone; the plugin only injects this
+builtin set.
+
+## Skills and commands
+
+`.agents/` is the single canonical project tree:
+
+- `.agents/skills` — project skills, staged to `dist/content/skills` at build time so an
+  installed plugin carries them without a consumer-side `.agents` tree.
+- `.agents/command` — packaged slash commands, staged to `dist/content/commands`.
+- `packages/shared-skills/skills` — the shared bundle shipped through the
+  `@oh-my-opencode/shared-skills` package.
+
+Precedence is native catalog → user skills → project `.agents` → packaged copy, so a project
+or user skill is never clobbered by the packaged duplicate. A command already provided by the
+host or the project is never overridden by a packaged one.
+
+`ctx.skill.transform` defers its callback to catalog-build time, and the host rebuilds the
+catalog per location/workspace. Every registration therefore has to be decided inside the
+callback against that build's `editor.list()`; a set kept across builds would let the first
+build consume the ids and leave every later build — the ones the model and `/api/skill` read —
+empty.
+
+## Repository layout
+
+```
+packages/
+├── omo-opencode/        # the plugin: src/v2/ is the entire entry surface
+├── utils/               # shared helpers (deep-merge, frontmatter, file utils)
+├── model-core/          # model resolution pipeline
+├── boulder-state/       # .omo/boulder.json state machine and plan checklist parsing
+├── lsp-core/            # harness-neutral LSP engine and MCP entry helpers
+├── mcp-stdio-core/      # JSON-RPC stdio framing and dispatch
+├── lsp-tools-mcp/       # vendored Node-targeted LSP MCP server (npm + vitest)
+├── shared-skills/       # the shared SKILL.md bundle
+└── web/                 # marketing site, out of scope for the plugin
 ```
 
-Restart the host after changing it. Observe it with `POST /api/rpc/omo.continuation/status`
-(body `{"input":{}}`), which reports `enabled` plus the per-work counters and the last decision.
-
-Companion stack used with this port (not vendored here):
-
-- **DCP** — `@tarquinen/opencode-dcp@3.2.0` (dual V1/V2 adapter, loads natively on V2)
-- **tokenscope** — upstream PR #50 (`feat/opencode-v2-support`, 2.0.0) build; npm `@latest` resolves
-  the V1-only 1.8.1, so reference a local build with a root `index.js` wrapper
-
-## Verification
+## Development
 
 ```bash
-bun run gate:v1-imports   # zero @opencode-ai/* imports across packages/
-bun run gate:deps         # @opencode/* pinned at exactly 2.0.20, no @opencode-ai/*
-bun run gate:any          # no `: any` on the port surface
-bun run typecheck         # tsgo --noEmit (root + script + all packages)
-bun test --timeout 20000  # suite (see docs/parity-matrix.md for known pre-existing exceptions)
+bun install
+bun run typecheck   # tsgo across root, script and every workspace package
+bun test            # Bun test suite
+bun run build       # plugin bundle + content staging + declarations
 ```
 
-Known pre-existing (out of port scope, documented in task-18 evidence): 7 `tsgo` errors in
-`packages/omo-native` (senpi engine), a Windows hang in `bun-spawn-shim.test.ts`, and 475 `: any`
-matches in non-port packages (vendored upstreams).
+`bun run build:lsp-tools-mcp` builds the vendored LSP server (`npm ci` + build) when you need
+its `dist/`. `bun run build:content` restages `.agents` on its own. See
+[CONTRIBUTING.md](./CONTRIBUTING.md) for the contribution workflow and
+[AGENTS.md](./AGENTS.md) for the full architecture notes.
 
 ## Documentation
 
 | Doc | Contents |
 | --- | --- |
-| [docs/provenance.md](./docs/provenance.md) | Upstream commit/tag, SUL-1.0 verdict, toolchain pins |
-| [docs/v2-api-mapping.md](./docs/v2-api-mapping.md) | Exhaustive V1→V2 API inventory (137-row mapping, gap table, TUI verdict) |
-| [docs/parity-matrix.md](./docs/parity-matrix.md) | Runtime parity matrix, per-feature evidence |
-| [docs/cutover-runbook.md](./docs/cutover-runbook.md) | Cutover rehearsal, offline rollback drill, runbook |
-| [docs/v2-isolation.md](./docs/v2-isolation.md) | Isolated V2 test harness (env vars, proof) |
-| [docs/v2-config-normalization.md](./docs/v2-config-normalization.md) | V1 config → V2 in-memory normalization (no rewrite) |
-| [docs/mcp-router-v2-addendum.md](./docs/mcp-router-v2-addendum.md) | MCP Router compatibility verification |
+| [docs/guide/installation.md](./docs/guide/installation.md) | Install and load the plugin |
+| [docs/guide/overview.md](./docs/guide/overview.md) | What the plugin adds to a native session |
+| [docs/guide/orchestration.md](./docs/guide/orchestration.md) | Goal, plan, todos and the boulder bridge |
+| [docs/guide/agent-model-matching.md](./docs/guide/agent-model-matching.md) | Which agent runs on which model |
+| [docs/reference/features.md](./docs/reference/features.md) | Feature reference |
+| [docs/reference/opencode-config.md](./docs/reference/opencode-config.md) | Host configuration reference |
+| [ROADMAP.md](./ROADMAP.md) | Direction and non-goals |
+
+## History
+
+An earlier multi-harness edition and the V1 architecture were removed. They are not part of
+this codebase; see the git history for that work.
 
 ## License
 
-[Sustainable Use License 1.0](./LICENSE.md) — internal business use. This fork does not modify,
-remove, or obscure any licensing notices; see [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)
-for redistributed components. Do not redistribute commercially.
+[Sustainable Use License 1.0](./LICENSE.md) — internal business use. Redistributed
+components are listed in [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).

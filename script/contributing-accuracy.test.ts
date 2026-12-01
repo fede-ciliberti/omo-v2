@@ -35,28 +35,28 @@ describe("CONTRIBUTING.md accuracy", () => {
 
     // then
     const required: ReadonlyArray<readonly [token: string, why: string]> = [
-      ["agentSources", "D9 real agent registry in agents/builtin-agents.ts"],
-      ["@opencode-ai/sdk", "D9 real AgentConfig source"],
-      ["tool-registry-factories", "D13 real tool registry layer"],
+      ["OMC_AGENTS", "D9 real agent registry in src/v2/agents.ts"],
       ["createBuiltinMcps", "D15 real MCP registry function"],
-      ["HookNameSchema", "D11 hook enable/disable registration"],
-      ["file:///", "D1 absolute local plugin path form the installer accepts"],
+      ["packages/omo-opencode/src/v2/agents.ts", "the real agent registration file"],
+      ["packages/omo-opencode/src/v2/mcp.ts", "the real MCP registration file"],
+      [".agents/skills", "the canonical project skill tree"],
+      [".agents/command", "the canonical project command tree"],
+      ["boulder.json", "the bridge state file that has a single writer"],
     ]
     for (const [token, why] of required) {
       expect(content, `must document ${why}`).toContain(token)
     }
   })
 
-  test("#given the contributor guide #when scanned for testing + QA discipline #then bun test, codex suite, and evidence rules are present", () => {
+  test("#given the contributor guide #when scanned for testing + QA discipline #then bun test and evidence rules are present", () => {
     // given
     const content = readContributing()
 
     // then
     expect(content).toContain("bun test")
-    expect(content).toContain("test:codex")
+    expect(content).toContain("bun run typecheck")
     expect(content).toContain(".omo/evidence")
     expect(content).toContain("opencode-qa")
-    expect(content).toContain("codex-qa")
   })
 
   test("#given the contributor guide #when scanned for the dev-environment sections #then cross-harness setup, credentials, and isolation are documented", () => {
@@ -65,7 +65,7 @@ describe("CONTRIBUTING.md accuracy", () => {
     const lower = content.toLowerCase()
 
     // then
-    expect(content).toContain("Development Environment")
+    expect(content).toContain("Development environment")
     expect(content).toContain("script/agent/setup.sh")
     expect(content).toContain("script/agent/cleanup.sh")
     expect(content).toContain(".env.example")

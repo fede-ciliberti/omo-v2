@@ -85,31 +85,7 @@ describe("resolveSgBinarySync tier order", () => {
     rmSync(root, { force: true, recursive: true })
   })
 
-  it("#given no env override #when CODEX_HOME holds a runtime sg #then the OMO runtime tier resolves it", () => {
-    // given
-    const root = tempDir("tier-codex")
-    const codexHome = join(root, "codex")
-    const runtimePath = astGrepStub(join(codexHome, "runtime", "ast-grep", "linux-x64", "sg"))
-    const recorder = recordingProbe({ [runtimePath]: "ast-grep 0.43.0" })
-
-    // when
-    const result = resolveSgBinarySync(
-      isolatedOptions({
-        arch: "x64",
-        env: { CODEX_HOME: codexHome },
-        platform: "linux",
-        runVersionProbeSync: recorder.probe,
-      }),
-    )
-
-    // then
-    expect(result.found ? result.path : null).toBe(runtimePath)
-    expect(result.found ? result.tier : null).toBe("omo-runtime")
-
-    rmSync(root, { force: true, recursive: true })
-  })
-
-  it("#given no CODEX_HOME #when the home OMO runtime holds sg #then the slug directory resolves it", () => {
+  it("#given no env override #when the home OMO runtime holds sg #then the slug directory resolves it", () => {
     // given
     const root = tempDir("tier-home")
     const runtimePath = astGrepStub(join(root, ".omo", "runtime", "ast-grep", "darwin-arm64", "sg"))
@@ -527,7 +503,7 @@ describe("resolveSgBinarySync failure", () => {
     const result = resolveSgBinarySync(
       isolatedOptions({
         arch: "x64",
-        env: { [AST_GREP_BIN_DIR_ENV_KEY]: "C:\\cache", CODEX_HOME: "C:\\codex" },
+        env: { [AST_GREP_BIN_DIR_ENV_KEY]: "C:\\cache" },
         fileExists: (filePath) => {
           probed.push(filePath)
           return false
@@ -539,7 +515,6 @@ describe("resolveSgBinarySync failure", () => {
     // then: path separators follow the host join, so compare on the normalized shape
     const normalized = probed.map((filePath) => filePath.replaceAll("\\", "/"))
     expect(result.found).toBe(false)
-    expect(normalized).toContain("C:/codex/runtime/ast-grep/win32-x64/sg.exe")
     expect(normalized).toContain("C:/cache/ast-grep.exe")
     expect(normalized).toContain("C:/cache/sg.exe")
   })

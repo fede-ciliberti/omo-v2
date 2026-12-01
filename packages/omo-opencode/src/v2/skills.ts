@@ -2,12 +2,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import type { Plugin } from "@opencode/plugin"
-import { z } from "zod"
+import { sharedSkillsRootPath } from "@oh-my-opencode/shared-skills"
+
+import { resolveContentDirs } from "./content-root"
 
 /**
  * [OMC] v2 skills-location fallback (task 14b).
  *
- * V2 (2.0.20) scans skills from `~/.agents/skills`, `~/.claude/skills` and the
+ * V2 (2.1.3) scans skills from `~/.agents/skills`, `~/.claude/skills` and the
  * project `.agents/skills` — but NOT `~/.config/opencode/skills`, the location
  * of the 11 OCS production skills (`enowx-rag`, `frontend-ui-ux`,
  * `impeccable`, `impeccable-style`, `ocs-*`…). Without a fallback those 11
@@ -21,6 +23,26 @@ import { z } from "zod"
  *
  * The production `~/.config/opencode/skills` tree is only ever READ, never
  * written, renamed, or deleted.
+ *
+ * [OMC] v2 shared-skill registration (task 35).
+ *
+ * The plugin also ships the cross-harness bundle in `@oh-my-opencode/shared-skills`
+ * (`packages/shared-skills/skills` in dev, `dist/skills` once packaged). V2 does
+ * not scan that tree either, so every `SKILL.md` under `sharedSkillsRootPath()`
+ * is registered through the same transform.
+ *
+ * [OMC] v2 packaged project-content registration (task 36).
+ *
+ * The canonical project skills live in `.agents/skills` and are copied to
+ * `dist/content/skills` at build time (`script/build-content.ts`), so an
+ * installed plugin exposes them without the consumer having a project `.agents`
+ * tree.
+ *
+ * Scan order is the documented precedence, highest first: native catalog
+ * (`editor.list()`) → `~/.config/opencode/skills` → project `.agents/skills` →
+ * packaged `content/skills` → the shared bundle. The id dedupe inside the
+ * transform callback makes the first copy win, so a project, packaged or user
+ * skill is never clobbered by the shared copy of the same id.
  */
 
 // ---------------------------------------------------------------------------
@@ -219,32 +241,46 @@ export function scanSkillDirectory(dir: string): { readonly infos: SkillInfo[]; 
 
 export type RegisterSkillsOptions = {
   /**
-   * Directories to scan for skills. Defaults to the OCS production location
-   * `~/.config/opencode/skills` (the V2 fallback target — V2 itself does not
-   * scan this path).
+   * Directories to scan for skills, highest precedence first. Defaults to the
+   * OCS production location `~/.config/opencode/skills`; the project, packaged
+   * and shared trees are appended automatically. When provided, this list
+   * REPLACES the defaults — the shared bundle is appended only for the
+   * default list.
    */
   readonly skillDirs?: readonly string[]
   readonly homeDir?: string
+  /**
+   * Packaged content root (contains `skills/`). Defaults to the bundle-relative
+   * `dist/content`, so an installed plugin finds its own copy.
+   */
+  readonly contentRoot?: string
+  /**
+   * Project directory whose `.agents/skills` overrides the packaged copy.
+   * Defaults to the plugin location directory.
+   */
+  readonly projectDirectory?: string
 }
 
-const omoSkillRpc = {
-  id: "omo.skill",
-  methods: {
-    list: {
-      input: z.object({}),
-      output: z.object({
-        skills: z.array(
-          z.object({
-            id: z.string(),
-            name: z.string(),
-            description: z.string().optional(),
-            path: z.string(),
-          }),
-        ),
-      }),
-    },
-  },
-  events: {},
+/**
+ * Directories scanned first when `options.skillDirs` is not given: the user
+ * tree `~/.config/opencode/skills`. The project `.agents/skills` tree, the
+ * packaged `content/skills` copy and the shared bundle follow it, in that
+ * order, so a project or user skill wins over the shared copy of the same id.
+ */
+export function defaultSkillDirs(homeDir: string = homedir()): string[] {
+  return [join(homeDir, ".config", "opencode", "skills")]
+}
+
+/**
+ * Project content skill directories in precedence order: the dev project
+ * `.agents/skills` tree first, then the packaged `dist/content/skills`.
+ */
+function contentSkillDirs(options: RegisterSkillsOptions, ctx: PluginContext): string[] {
+  const projectDirectory = options.projectDirectory ?? ctx.location?.directory
+  return resolveContentDirs("skills", {
+    ...(options.contentRoot !== undefined ? { contentRoot: options.contentRoot } : {}),
+    ...(projectDirectory !== undefined ? { projectDirectory } : {}),
+  })
 }
 
 export async function registerSkills(
@@ -252,45 +288,33 @@ export async function registerSkills(
   options: RegisterSkillsOptions = {},
 ): Promise<() => Promise<void>> {
   const home = options.homeDir ?? homedir()
-  const fallbackDir = join(home, ".config", "opencode", "skills")
-  const dirs = options.skillDirs ?? [fallbackDir]
+  const explicitDirs = options.skillDirs
 
-  const scanned: ScannedSkill[] = []
+  // Documented precedence, highest first: user tree → project `.agents` →
+  // packaged `content/` → shared bundle.
+  const dirs = [...(explicitDirs ?? defaultSkillDirs(home)), ...contentSkillDirs(options, ctx)]
+  if (explicitDirs === undefined) dirs.push(sharedSkillsRootPath())
 
-  // Single transform per directory batch (boot-time transforms coalesce).
-  for (const dir of dirs) {
-    const { infos, scanned: dirScanned } = scanSkillDirectory(dir)
-    scanned.push(...dirScanned)
-    if (infos.length === 0) continue
-    await ctx.skill.transform((editor) => {
-      const existing = new Set(editor.list().map((skill) => skill.id))
-      for (const info of infos) {
-        if (existing.has(info.id)) continue
-        editor.add(info)
-      }
-    })
-  }
+  // Scan each directory once, in precedence order. Later directories never
+  // shadow an earlier one: the first copy of an id wins.
+  const infos = dirs.flatMap((dir) => scanSkillDirectory(dir).infos)
+  if (infos.length === 0) return async () => {}
 
-  // Diagnostic RPC (id "omo.skill") — exposes the live `ctx.skill.list()` so
-  // the runtime proof can assert the fallback skills are loaded in the session.
-  const rpc = await ctx.rpc.register(
-    omoSkillRpc,
-    {
-      list: async () => {
-        const result = await ctx.skill.list()
-        return {
-          skills: result.data.map((skill) => ({
-            id: skill.id,
-            name: skill.name,
-            ...(skill.description !== undefined ? { description: skill.description } : {}),
-            path: skill.path,
-          })),
-        }
-      },
-    },
-  )
+  // The transform callback runs once per catalog build (the host rebuilds the
+  // catalog per location/workspace), NOT at registration time, so every
+  // decision has to be taken inside the callback against that build's
+  // `editor.list()`. A set carried across builds would let the first build
+  // consume the ids and every later build silently drop them.
+  const registration = await ctx.skill.transform((editor) => {
+    const existing = new Set(editor.list().map((skill) => skill.id))
+    for (const info of infos) {
+      if (existing.has(info.id)) continue
+      editor.add(info)
+      existing.add(info.id)
+    }
+  })
 
   return async () => {
-    await rpc.dispose()
+    await registration.dispose()
   }
 }

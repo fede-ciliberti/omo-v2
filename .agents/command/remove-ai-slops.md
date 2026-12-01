@@ -5,32 +5,18 @@ description: "(builtin) Remove AI-generated code smells from branch changes and 
 <command-instruction>
 # Remove AI Slops Command
 
-## Codex Harness Tool Compatibility
+## Native Primitive Surface
 
-This command includes examples for the OpenCode harness. In Codex, do not call OpenCode-only tools such as `call_omo_agent(...)`, `task(...)`, `background_output(...)`, or `team_*(...)` literally. Translate those examples to Codex native tools:
-
-| OpenCode example | Codex tool to use |
-| --- | --- |
-| `call_omo_agent(subagent_type="explore", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as an explorer. ...","agent_type":"explorer","fork_context":false})` |
-| `call_omo_agent(subagent_type="librarian", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as a librarian. ...","agent_type":"librarian","fork_context":false})` |
-| `task(subagent_type="plan", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as a planning agent. ...","agent_type":"plan","fork_context":false})` |
-| `task(subagent_type="oracle", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as a rigorous reviewer. ...","agent_type":"lazycodex-gate-reviewer","fork_context":false})` |
-| `task(category="...", ...)` | `multi_agent_v1.spawn_agent({"message":"TASK: act as an implementation or QA worker. ...","fork_context":false})` |
-| `background_output(task_id="...")` | `multi_agent_v1.wait_agent(...)` for mailbox signals |
-| `team_*(...)` | Use Codex native subagents via `multi_agent_v1.spawn_agent` and `multi_agent_v1.wait_agent`; use `multi_agent_v1.send_input` and `multi_agent_v1.close_agent` only when exposed in the active tools list |
-
-Codex exposes ONE of two subagent tool surfaces per session; check your own tool list and route accordingly. If `multi_agent_v1.*` tools exist, use the table above as written. If instead a flat `spawn_agent` with a required `task_name` exists (`multi_agent_v2`), rewrite every `multi_agent_v1.*` example: `multi_agent_v1.spawn_agent({...,"fork_context":false})` becomes `spawn_agent({"task_name":"<lowercase_digits_underscores>","message":...,"agent_type":...,"fork_turns":"none"})` (`"all"` only when full parent history is truly required); `send_input` becomes `send_message`; do not call `close_agent`/`resume_agent` (finished agents end on their own; `followup_task` re-tasks one, `interrupt_agent` stops one); `wait_agent` takes only `timeout_ms` and returns on any child mailbox activity. `agent_type` works the same on both surfaces. If a code block below conflicts with this section, this section wins.
-
-When translating `load_skills=[...]`, include the requested skill names in the spawned agent's `message`. If a code block below conflicts with this section, this section wins.
+This command runs on the native tool set: `subagent({ agent, description, prompt })` for delegation, `todowrite` for the task list, `shell`/`read`/`edit`/`grep`/`glob`/`skill` for direct work, and `lsp.*` only when the `lsp` MCP is connected. A skill a child must use is named inside its brief.
 
 ## What this command does
 Analyzes all files changed in the current branch (compared to parent commit), removes AI-generated code smells in parallel, then critically reviews the changes to ensure safety and behavior preservation. Fixes any issues found during review.
 
 ## Step 0: Task Planning
 
-Use TodoWrite to create the task list:
+Use `todowrite` to create the task list:
 1. Get changed files from branch
-2. Run $omo:remove-ai-slops on each file in parallel
+2. Run the remove-ai-slops pass on each file in parallel (`subagent`, one child per file)
 3. Critically review all changes
 4. Fix any issues found
 
@@ -49,20 +35,40 @@ git diff $(git merge-base "$BASE_BRANCH" HEAD)..HEAD --name-only
 If `git symbolic-ref refs/remotes/origin/HEAD` is unavailable, detect the base branch at runtime using the repo's configured remote default branch. Only fall back to `main` as a last resort.
 
 ### Phase 2: Parallel AI Slop Removal
-For each changed file, spawn an agent in parallel using the Task tool with the $omo:remove-ai-slops skill:
+For each changed file, dispatch one `subagent` child with the `remove-ai-slops` skill named in its brief:
 
 ```
-task(category="quick", load_skills=["remove-ai-slops"], run_in_background=true, description="Remove AI slops from {filename}", prompt="Remove AI slops from: {file_path}")
+subagent({
+  agent: "sisyphus-junior",
+  description: "Remove AI slops from {filename}",
+  prompt: `## 1. TASK
+Run the remove-ai-slops pass on exactly one file: {file_path}
+
+## 2. EXPECTED OUTCOME
+The file edited in place, every AI-slop pattern removed, behaviour preserved, and a report of what changed.
+
+## 3. REQUIRED TOOLS
+Load the `remove-ai-slops` skill with the `skill` tool first. Use `read` and `edit`; `lsp.diagnostics` when the lsp MCP is connected.
+
+## 4. MUST DO
+Apply the skill's detection criteria verbatim. After editing, check diagnostics on this file and report the change count with the full slop-removal report.
+
+## 5. MUST NOT DO
+Never touch another file. Never `git add`, never commit, never run the test suite.
+
+## 6. CONTEXT
+The branch's changed-file list, the rollback artifact path, and the project conventions that must survive.`
+})
 ```
 
-**CRITICAL**: Launch ALL agents in a SINGLE message with multiple Task tool calls for maximum parallelism.
+**CRITICAL**: launch ALL children in a SINGLE assistant block, one call per file, for maximum parallelism. Keep every returned `sessionID`: the review loop resumes those children instead of spawning new ones.
 
 Before running $omo:remove-ai-slops on each file, save a file-specific rollback artifact that captures only the delta introduced by the slop-removal pass. Use a safe pattern such as generating a per-file patch and reverse-applying it if review fails.
 
 Do NOT use `git checkout -- {file_path}` or any rollback that discards pre-existing branch changes in the file.
 
 ### Phase 3: Critical Review
-After all $omo:remove-ai-slops agents complete, perform a critical review with the following checklist:
+Review runs incrementally as each child reports (see Fan-out Discipline below): every file gets a read-only review child applying this checklist to the actual diff:
 
 **Safety Verification**:
 - [ ] No functional logic was accidentally removed
@@ -86,8 +92,8 @@ After all $omo:remove-ai-slops agents complete, perform a critical review with t
 If any issues are found during critical review:
 1. Identify the specific problem
 2. Explain why it's a problem
-3. Revert only the $omo:remove-ai-slops delta using the saved per-file patch or an equivalent reverse-apply workflow
-4. If remaining ai-slops are found after reverting, remove them by editing the file yourself - with parallel tool calls, per-file
+3. Revert only the slop-removal delta using the saved per-file patch or an equivalent reverse-apply workflow
+4. If remaining ai-slops are found after reverting, resume the child that owns that file with `sessionID` and hand it the rework instructions - never edit the file from the Lead
 5. Verify the fix doesn't introduce new issues
 
 ## Output Format
@@ -120,103 +126,55 @@ If any issues are found during critical review:
 
 ---
 
-# Team Mode Protocol (active when team_* tools are present)
+# Fan-out Discipline (native `subagent`)
 
-Team mode is enabled for this session. The rules below **override Phase 2-4** of the legacy flow above. Follow this protocol instead of the per-file fire-and-forget `task()` dispatch.
+The phases above already fan out. This section fixes the contract the retired squad protocol used to encode, restated on native primitives.
 
-## Phase 2 (team): `slop-squad` setup
+## Dispatch shape
 
-**Precondition checks** (fail hard if any step fails):
+- **One child per file**, all in ONE assistant block. No child touches two files.
+- **Rollback artifact first.** Before a child edits, save that file's pre-pass delta so a review failure can reverse-apply exactly that delta. Never `git checkout -- <file>`: it discards pre-existing branch work.
 
-1. Load the `team-mode` skill via the `skill` tool for lifecycle, message protocol, broadcast rules, 32KB message cap, and 4 parallel worker cap.
-2. Call `team_list` and verify no active run named `slop-squad` exists. If one does, it is an orphan from a crashed prior session — `team_shutdown_request` + `team_approve_shutdown` + `team_delete` it before proceeding. Do not rename the team or run concurrent sessions under the same name.
-3. If `~/.omo/teams/slop-squad/config.json` is missing, write it using the spec below.
+## Incremental review
 
-**Team spec** (`~/.omo/teams/slop-squad/config.json`):
+While any child is still running:
 
-```json
-{
-  "name": "slop-squad",
-  "lead": { "kind": "subagent_type", "subagent_type": "sisyphus" },
-  "members": [
-    {
-      "kind": "category",
-      "category": "quick",
-      "prompt": "You run $omo:remove-ai-slops on ONE file per task. Load $omo:remove-ai-slops via the skill tool. Read the task description for the file path. Apply the skill's detection criteria verbatim. After edits: run lsp_diagnostics on the file. Report via team_send_message(teamRunId=<id>, to=\"lead\", summary=<change count>, body=<full $omo:remove-ai-slops report>) + team_task_update(status=completed). On ambiguity: send team_send_message(teamRunId=<id>, to=\"lead\", summary=\"UNCLEAR\", body=<reason>) + team_task_update(status=pending). Never git add, never run tests, never touch other files."
-    },
-    { "kind": "category", "category": "quick", "prompt": "Same contract as peer quick worker." },
-    { "kind": "category", "category": "quick", "prompt": "Same contract as peer quick worker." },
-    {
-      "kind": "category",
-      "category": "unspecified-low",
-      "prompt": "You are the FIX worker. You claim rework tasks that the lead creates after the external reviewer flags issues. Read the reviewer's per-hunk rollback instructions in the task description, apply the reverse patch, then run $omo:remove-ai-slops ONLY on the non-rolled-back remainder. Same reporting contract as quick peers. Handle UNCLEAR escalations the same way."
-    }
-  ]
-}
-```
+- On each child result, log it into the final summary and immediately dispatch a review child:
+  ```
+  subagent({
+    agent: "oracle",
+    description: "slop review: <file>",
+    prompt: `## 1. TASK
+Review the slop-removal diff for <file>.
 
-Rationale for this composition:
-- **4 workers = team mode's parallel cap.** A fifth member just queues.
-- **Reviewer is NOT a team member** — review demands stronger reasoning than category routing provides (team category members are downcast to sisyphus-junior). The reviewer runs OUTSIDE the team as a `deep-high` task; see Phase 3.
-- **quick × 3** absorbs the mass of per-file slop removal. **unspecified-low × 1** is the rework lane for fixes triggered by reviewer findings.
+## 2. EXPECTED OUTCOME
+Either "PASS" or "FAIL:" followed by per-hunk reverse-patch instructions.
 
-**Team lifecycle** (create once, reuse until Phase 5 cleanup):
+## 3. REQUIRED TOOLS
+`read`, `grep`, `shell` for the diff. You are read-only: you cannot edit.
 
-1. `team_create(teamName="slop-squad")`. Record `teamRunId` — every subsequent team call needs it.
-2. Broadcast the detection criteria ONCE so each task description stays minimal:
-   ```
-   team_send_message(
-     teamRunId=<id>, to="*", kind="announcement",
-     summary="slop-criteria",
-     body=<the 9 slop categories + KEEP rules; reference the $omo:remove-ai-slops skill content>
-   )
-   ```
-3. Before spawning tasks, save a per-file rollback artifact that captures only the delta the slop-removal pass will introduce. Do NOT use `git checkout -- <file>` — that would discard pre-existing branch changes.
-4. For each changed file, `team_task_create(teamRunId=<id>, subject="slop: <file>", description=<file path + rollback artifact path + reporting format>, blockedBy=[])`.
+## 4. MUST DO
+Apply the Safety / Behavior / Quality checklist below to the actual diff, not to the worker's description of it.
 
-## Phase 3 (team): Incremental reviewer dispatch
+## 5. MUST NOT DO
+Do not edit files. Do not attempt the fix yourself.
 
-While any team task is `pending | claimed | in_progress`:
+## 6. CONTEXT
+File path, the full worker report, the rollback artifact path, and the project conventions.`
+  })
+  ```
+- On `FAIL`: resume the worker that edited that file with `sessionID`, carrying the reviewer's reverse-patch instructions plus the instruction to re-run the pass only on the non-rolled-back remainder. Review the rework with the same pattern as the first pass.
+- Loop until every file has a PASS and no child is outstanding.
 
-- Wait for `<system-reminder>` or member messages. Do NOT tight-poll `team_status`; the runtime notifies on state changes. A single `team_status` check is acceptable if no notification arrives within roughly 10 seconds of expected completion.
-- On each worker completion report:
-  - Log the report to the pending final summary (no blocking).
-  - Immediately dispatch an **external reviewer** — review runs OUTSIDE the team because team-member category routing downcasts to sisyphus-junior:
-    ```
-    task(
-      category="deep-high",
-      load_skills=[],
-      run_in_background=true,
-      description="slop review: <file>",
-      prompt=<file path + full worker report + Safety/Behavior/Quality checklist + instruction to output "PASS" or "FAIL:<per-hunk rollback instructions>">
-    )
-    ```
-    If `deep-high` is unavailable in this session, fall back to `category="unspecified-high"`.
-- On a reviewer task returning FAIL:
-  - Create a rework team task: `team_task_create(subject="rework: <file>", description=<reverse-patch hunks from reviewer + "then run $omo:remove-ai-slops on remaining non-rolled-back issues only">)`. The `unspecified-low` fix member claims it.
-  - Create a new reviewer task paired to the rework completion (same incremental pattern).
-- Loop until every file has a PASS from the reviewer AND no team task is outstanding.
+## Cleanup
 
-## Phase 4 (team): Fix issues
+There is no runtime state to tear down: children end on their own. Keep their `sessionID`s addressable until the summary is written, so a late finding resumes the right child instead of rediscovering the file.
 
-Fixes happen incrementally during Phase 3's loop via rework tasks — this phase is already handled when the loop exits. Any remaining manual fix that neither worker nor fix member could resolve is handled by Lead here, editing files directly.
+## MUST NOT
 
-## Phase 5 (team): Team cleanup
-
-Before producing the summary report, dismantle the team on EVERY exit path — success, escalation, abort — otherwise the next session's Phase 2 precondition check catches the orphan.
-
-1. `team_shutdown_request` for each member, then `team_approve_shutdown` if members do not self-approve within a reasonable window.
-2. `team_delete(teamRunId=<id>)`.
-3. `team_list` to confirm no residual `slop-squad` run.
-
-The `~/.omo/teams/slop-squad/config.json` declaration file stays on disk; it is reused next session.
-
-## MUST NOT (team mode)
-
-- Lead never edits files directly — orchestrate only. If editing is needed, it goes into a team task.
-- Do not inline the full slop-criteria into every task description; rely on the Phase 2 broadcast.
-- Do not call `team_create` again mid-session. One team per resolution.
-- Do not put `oracle` / `librarian` into the team spec — they are team-ineligible; call them via `task()` outside the team when needed.
+- The Lead does not edit product files along this path; a fix that survives review goes back to the child that owns the file, or to a fresh child when that one cannot be resumed.
+- Never copy the detection criteria into every brief and let the copies drift — the skill is the single source, the brief points at it.
+- Never dispatch `oracle` or `librarian` to edit: both are read-only.
 </command-instruction>
 
 <user-request>

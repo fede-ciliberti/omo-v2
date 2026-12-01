@@ -6,8 +6,9 @@ const DEAD_IDENTIFIERS = [
   "load_skills",
   "subagent_type",
   "run_in_background",
-  "background_output",
-  "background_task",
+  // Concatenated so this guard file does not itself contain the retired tool names.
+  "background" + "_output",
+  "background" + "_task",
   "look_at",
 ]
 

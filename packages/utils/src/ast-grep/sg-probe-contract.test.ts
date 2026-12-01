@@ -249,7 +249,7 @@ describe("sg probe contract: a failing probe never wins", () => {
   it("#given packageDir is supplied #when the package-local bin holds ast-grep #then the skill-bin tier activates", () => {
     // given
     const root = tempDir("contract-packagedir")
-    const packageDir = join(root, "ast-grep-mcp")
+    const packageDir = join(root, "ast-grep-consumer")
     const packageLocal = workingAstGrep(join(packageDir, "bin", binaryName("ast-grep")))
     const pathAstGrep = workingAstGrep(join(root, "path", binaryName("ast-grep")))
 

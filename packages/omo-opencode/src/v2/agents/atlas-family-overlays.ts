@@ -3,13 +3,14 @@
  *
  * Each entry is ONLY the behavioural delta against `ATLAS_DOCTRINE_BASE`
  * (`./atlas-doctrine`), which carries the shared orchestration doctrine. The
- * overlays are distilled from the V1 Atlas bodies under
- * `packages/prompts-core/prompts/atlas/`, with the dead V1 primitives (`task(`,
+ * overlays are distilled from the V1 Atlas prompt bank (removed with the V1
+ * line; see git history), with the dead V1 primitives (`task(`,
  * `task_id`, `load_skills`) spoken in the V2 vocabulary (`subagent`, `sessionID`,
  * `todowrite`). The prose volume of the V1 bank is deliberately not ported: the
  * base plus every overlay must stay within 12,000 characters.
  *
- * V1 sources each delta was distilled from:
+ * V1 sources each delta was distilled from (`prompts/atlas/<family>.md` in the
+ * removed tree):
  *   - gpt.md <gpt_family_calibration>                     outcome-first + four hard invariants
  *   - gemini.md <TOOL_CALL_MANDATE>, <gemini_parallel_addendum>,
  *     <scope_and_design_constraints>                      tool-call mandate, N tasks = N calls

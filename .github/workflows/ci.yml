@@ -192,14 +192,6 @@ jobs:
         if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
         run: bun run script/remove-stale-self-package-tests.ts
 
-      # The full install runs the root `prepare` (`bun run build`), whose
-      # `build:lsp-daemon` step already runs `npm ci && npm run build` in
-      # packages/lsp-daemon, so its node_modules and dist exist before the tests.
-      - name: Run vendored lsp-daemon tests
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: npm test
-        working-directory: packages/lsp-daemon
-
       # Every OS splits the root suite into two parallel jobs (the Windows
       # shape): shard 1 runs omo-opencode + memory-core in one serial process,
       # shard 2 runs the shared serial quarantine first and then the remainder.
@@ -208,7 +200,7 @@ jobs:
       # module state between files. Job-level sharding is the parallelism.
       - name: Run tests
         if: needs.ci-mode.outputs.run_heavy == 'true' && runner.os != 'Windows' && matrix.shard == '1/2' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: bun test --timeout 20000 packages/omo-opencode packages/memory-core
+        run: bun test --timeout 20000 packages/omo-opencode packages/model-core
 
       - name: Run tests with Windows telemetry
         if: needs.ci-mode.outputs.run_heavy == 'true' && runner.os == 'Windows' && matrix.shard == '1/2' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
@@ -225,7 +217,7 @@ jobs:
       - name: Run tests
         if: needs.ci-mode.outputs.run_heavy == 'true' && runner.os != 'Windows' && matrix.shard == '2/2' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
         run: |
-          bun test --timeout 20000 packages/senpi-task/src/runners/rpc-process.windows.test.ts packages/senpi-task/src/__adversarial__/chaos-bench.test.ts packages/omo-codex/src/install/install-codex-legacy-agent-purge.test.ts script/codex-installer-version.test.ts packages/shared-skills/provenance-gate.test.ts packages/omo-codex/src/install/install-codex-mcp-manifest.test.ts packages/senpi-task/src/dag/scheduler.test.ts packages/omo-native/test/payload.test.ts script/build-omo-binary.test.ts packages/senpi-task/src/team/member-extension/residency.test.ts script/omob-refresh.test.ts script/release-version.test.ts packages/senpi-task/src/store/record-lock.test.ts packages/senpi-task/src/store/record-lock-reap-window.test.ts packages/senpi-task/src/runners/rpc-host/durable-json.test.ts
+          bun test --timeout 20000 packages/shared-skills/provenance-gate.test.ts script/release-version.test.ts
           bun --config=bunfig.win2.parallel.toml test --timeout 20000
 
       # Git Bash sets SHELL/MSYSTEM on Windows, which makes process-platform
@@ -240,7 +232,7 @@ jobs:
           & .github/scripts/windows-ci-telemetry.ps1 `
             -ArtifactDirectory $telemetryDirectory `
             -Invocation "shard-2-quarantine" `
-            -TestArguments @("test", "packages/senpi-task/src/runners/rpc-process.windows.test.ts", "packages/senpi-task/src/__adversarial__/chaos-bench.test.ts", "packages/omo-codex/src/install/install-codex-legacy-agent-purge.test.ts", "script/codex-installer-version.test.ts", "packages/shared-skills/provenance-gate.test.ts", "packages/omo-codex/src/install/install-codex-mcp-manifest.test.ts", "packages/senpi-task/src/dag/scheduler.test.ts", "packages/omo-native/test/payload.test.ts", "script/build-omo-binary.test.ts", "packages/senpi-task/src/team/member-extension/residency.test.ts", "script/omob-refresh.test.ts", "script/release-version.test.ts", "packages/senpi-task/src/store/record-lock.test.ts", "packages/senpi-task/src/store/record-lock-reap-window.test.ts", "packages/senpi-task/src/runners/rpc-host/durable-json.test.ts")
+            -TestArguments @("test", "packages/shared-skills/provenance-gate.test.ts", "script/release-version.test.ts")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & .github/scripts/windows-ci-telemetry.ps1 `
             -ArtifactDirectory $telemetryDirectory `
@@ -265,11 +257,9 @@ jobs:
           JOB_SUMMARY_TITLE: Root test suite (${{ matrix.os }}${{ matrix.shard && format(', shard {0}', matrix.shard) || '' }})
           JOB_SUMMARY_STATUS: ${{ job.status }}
           JOB_SUMMARY_DETAILS: |
-            - Builds vendored LSP packages before tests.
-            - Runs `npm test` for `packages/lsp-daemon`.
-            - Runs all non-Senpi root tests sharded two ways per OS: shard 1 covers omo-opencode + memory-core, shard 2 runs the shared serial quarantine first and then the remainder (serial on POSIX, `--parallel` on Windows).
+            - Runs the root test suite sharded two ways per OS: shard 1 covers omo-opencode + memory-core, shard 2 runs the shared serial quarantine first and then the remainder (serial on POSIX, `--parallel` on Windows).
             - Splits every OS by the same package groups so global zauc mock bootstraps stay with their consumers.
-          JOB_SUMMARY_NEXT: Open the first failing test or package-build step; matrix failures are usually OS-specific.
+          JOB_SUMMARY_NEXT: Open the first failing test step; matrix failures are usually OS-specific.
         run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
 
   typecheck:
@@ -314,298 +304,6 @@ jobs:
           JOB_SUMMARY_NEXT: Start with the first TypeScript diagnostic; shared package failures can cascade into adapters.
         run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
 
-  codex-compatibility:
-    needs: [ci-mode]
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            suite: full
-          - os: macos-latest
-            suite: platform
-          - os: windows-latest
-            suite: platform
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        with:
-          node-version: "24"
-
-      - uses: oven-sh/setup-bun@v2
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        with:
-          bun-version: "1.4.2"
-
-      - uses: actions/cache@v6
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-1.4.2-${{ hashFiles('bun.lock') }}
-
-      - name: Install dependencies
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: bun install --frozen-lockfile --ignore-scripts
-
-      - name: Run full Codex compatibility suite
-        if: needs.ci-mode.outputs.run_heavy == 'true' && matrix.suite == 'full' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: bun run test:codex
-
-
-      - name: Run omo-codex component checks
-        if: needs.ci-mode.outputs.run_heavy == 'true' && matrix.suite == 'full' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        shell: bash
-        run: |
-          set -uo pipefail
-          status=0
-          for component in packages/omo-codex/plugin/components/*/; do
-            if jq -e '.scripts.check' "${component}package.json" > /dev/null 2>&1; then
-              echo "::group::Component check: ${component}"
-              npm --prefix "$component" run check || status=1
-              echo "::endgroup::"
-            fi
-          done
-          exit $status
-      - name: Build Codex platform smoke prerequisites
-        if: needs.ci-mode.outputs.run_heavy == 'true' && matrix.suite == 'platform' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: |
-          bun run build:codex-install
-          bun run build:git-bash-mcp
-          bun run build:lsp-tools-mcp
-          bun run build:lsp-daemon
-          npm --prefix packages/omo-codex/plugin ci
-          bun run --cwd packages/omo-codex/plugin build
-
-      - name: Run Codex platform smoke tests (.mjs via node --test)
-        if: needs.ci-mode.outputs.run_heavy == 'true' && matrix.suite == 'platform' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: >-
-          node --test
-          packages/omo-codex/scripts/install-local.test.mjs
-          packages/omo-codex/scripts/install-local-entrypoint.test.mjs
-          packages/omo-codex/scripts/install-local-git-bash-preflight.test.mjs
-          packages/omo-codex/scripts/install-cli-args.test.mjs
-          packages/omo-codex/plugin/test/node-install-surface.test.mjs
-          packages/omo-codex/plugin/test/install-time-build-runtime.test.mjs
-
-      - name: Run Codex platform smoke tests (.ts via bun test)
-        if: needs.ci-mode.outputs.run_heavy == 'true' && matrix.suite == 'platform' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: bun test packages/omo-opencode/src/cli/cli-installer.platform.test.ts
-
-      - name: Write job summary
-        if: always()
-        shell: bash
-        env:
-          JOB_SUMMARY_TITLE: Codex compatibility (${{ matrix.os }}, ${{ matrix.suite }})
-          JOB_SUMMARY_STATUS: ${{ job.status }}
-          JOB_SUMMARY_DETAILS: |
-            - Builds the MCP runtimes needed by the Codex adapter.
-            - Runs the full hermetic Codex gate plus every omo-codex component check script on Linux, and platform-specific installer/path/shell smoke tests on macOS and Windows.
-            - Preserves Linux, macOS, and Windows platform compatibility coverage without duplicating platform-neutral tests.
-          JOB_SUMMARY_NEXT: Inspect the failing component build or the first Codex compatibility test failure for this OS.
-        run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
-
-  senpi-compatibility:
-    needs: [ci-mode]
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        with:
-          node-version: "24"
-
-      - uses: oven-sh/setup-bun@v2
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        with:
-          bun-version: "1.4.2"
-
-      - uses: actions/cache@v6
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-1.4.2-${{ hashFiles('bun.lock') }}
-
-      - name: Install dependencies
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: bun install --frozen-lockfile --ignore-scripts
-
-      - name: Remove stale self-package test copies
-        if: needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        run: bun run script/remove-stale-self-package-tests.ts
-
-      # Linux only: digestBuildSources hashes repo-relative paths (build-extension.mjs:140,143),
-      # which are backslash-separated on Windows, so the source digest is platform-dependent and
-      # a committed artifact can never match on every OS. One platform is enough to catch drift.
-      - name: Verify committed Senpi plugin bundle is current
-        if: needs.ci-mode.outputs.run_heavy == 'true' && matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: |
-          set -euo pipefail
-          node packages/omo-senpi/plugin/scripts/build-extension.mjs --check
-          # The installer embeds the required-artifact list, so a stale copy demands files the
-          # plugin no longer ships and refuses to install. Nothing else in CI reads it.
-          node packages/omo-senpi/plugin/scripts/build-install.mjs --check
-
-      - name: Run Senpi compatibility tests
-        if: needs.ci-mode.outputs.run_heavy == 'true' && runner.os != 'Windows' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        shell: bash
-        run: |
-          set -euo pipefail
-          bun run build:senpi-plugin
-          PACK_DIR="$RUNNER_TEMP/omo-senpi-pack"
-          mkdir -p "$PACK_DIR"
-          npm pack --pack-destination "$PACK_DIR" packages/omo-senpi/plugin
-          npm --prefix packages/lsp-daemon test -- test/daemon-roundtrip.test.ts
-          bunx tsgo --noEmit -p packages/omo-senpi/tsconfig.json
-          bun test ./.agents/skills/senpi-qa/scripts/resolve-evidence-dir.test.mjs
-          bun test --timeout 20000 packages/omo-senpi
-
-      - name: Run Senpi compatibility tests with Windows telemetry
-        if: needs.ci-mode.outputs.run_heavy == 'true' && runner.os == 'Windows' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        shell: pwsh
-        env:
-          WINDOWS_TEST_SHARD: senpi-compatibility
-        run: |
-          bun run build:senpi-plugin
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $packDirectory = Join-Path $env:RUNNER_TEMP "omo-senpi-pack"
-          New-Item -ItemType Directory -Path $packDirectory -Force | Out-Null
-          npm pack --pack-destination $packDirectory packages/omo-senpi/plugin
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm --prefix packages/lsp-daemon test -- test/daemon-roundtrip.test.ts
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          bunx tsgo --noEmit -p packages/omo-senpi/tsconfig.json
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          bun test ./.agents/skills/senpi-qa/scripts/resolve-evidence-dir.test.mjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $telemetryDirectory = Join-Path $env:RUNNER_TEMP "windows-senpi-compatibility-telemetry"
-          & .github/scripts/windows-ci-telemetry.ps1 `
-            -ArtifactDirectory $telemetryDirectory `
-            -Invocation "senpi-compatibility" `
-            -TestArguments @("test", "packages/omo-senpi")
-          exit $LASTEXITCODE
-
-      - name: Upload Windows Senpi telemetry
-        if: always() && runner.os == 'Windows' && needs.ci-mode.outputs.run_heavy == 'true' && (matrix.os == 'ubuntu-latest' || needs.ci-mode.outputs.full_matrix == 'true')
-        continue-on-error: true
-        uses: actions/upload-artifact@v6
-        with:
-          name: windows-senpi-compatibility-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/windows-senpi-compatibility-telemetry/*.json
-          if-no-files-found: warn
-          overwrite: false
-
-      - name: Write job summary
-        if: always()
-        shell: bash
-        env:
-          JOB_SUMMARY_TITLE: Senpi compatibility (${{ matrix.os }})
-          JOB_SUMMARY_STATUS: ${{ job.status }}
-          JOB_SUMMARY_DETAILS: |
-            - Builds the local-path Senpi adapter package artifacts.
-            - Builds the shared LSP daemon once before staging Senpi artifacts.
-            - Packs the generated Pi package and runs hermetic Senpi and QA-contract tests.
-            - Covers Linux/macOS socket and Windows named-pipe daemon smoke.
-          JOB_SUMMARY_NEXT: Inspect the first omo-senpi build, sync, directive, or package test failure for this OS.
-        run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
-
-  lazycodex-published-smoke:
-    needs: [ci-mode]
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/setup-node@v7
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        with:
-          node-version: "24"
-
-      - uses: oven-sh/setup-bun@v2
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        with:
-          bun-version: "1.4.2"
-
-      - name: Run published lazycodex-ai smoke commands
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        env:
-          HOME: ${{ runner.temp }}/lazycodex-published-smoke/home
-          CODEX_HOME: ${{ runner.temp }}/lazycodex-published-smoke/codex
-          CODEX_LOCAL_BIN_DIR: ${{ runner.temp }}/lazycodex-published-smoke/bin
-        run: |
-          set -euo pipefail
-          SMOKE_DIR=$(mktemp -d)
-          trap 'rm -rf "$SMOKE_DIR"' EXIT
-          mkdir -p "$HOME" "$CODEX_HOME" "$CODEX_LOCAL_BIN_DIR" "$SMOKE_DIR/cwd"
-          cd "$SMOKE_DIR/cwd"
-
-          npx_install_output=$(npx -y lazycodex-ai@latest --dry-run install --no-tui --codex-autonomous)
-          echo "$npx_install_output"
-          if [ "$npx_install_output" != "npx --yes oh-my-openagent@latest install --platform=codex --no-tui --codex-autonomous" ]; then
-            echo "::warning::lazycodex-ai install dry-run output changed: $npx_install_output"
-          fi
-
-          npx_doctor_output=$(npx -y lazycodex-ai@latest --dry-run doctor)
-          echo "$npx_doctor_output"
-          if [[ "$npx_doctor_output" != codex\ exec\ * ]] ||
-             [[ "$npx_doctor_output" != *"--sandbox danger-full-access"* ]] ||
-             [[ "$npx_doctor_output" != *'Use $omo:lcx-doctor'* ]] ||
-             [[ "$npx_doctor_output" == *"--model"* ]] ||
-             [[ "$npx_doctor_output" == *"gpt-5.5-codex-mini"* ]]; then
-            echo "::warning::lazycodex-ai doctor dry-run output changed: $npx_doctor_output"
-          fi
-
-      - uses: actions/checkout@v7
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-
-      - name: Install published payloads into an isolated CODEX_HOME
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        run: |
-          set -uo pipefail
-          status=0
-          for spec in lazycodex-ai@latest lazycodex-ai@beta oh-my-openagent@latest oh-my-openagent@beta; do
-            echo "::group::published install smoke: $spec"
-            if node script/published-install-smoke.mjs --package="$spec"; then
-              echo "published install smoke passed for $spec"
-            else
-              echo "::warning::published install smoke failed for $spec"
-              case "$spec" in
-                *@latest) status=1 ;;
-              esac
-            fi
-            echo "::endgroup::"
-          done
-          exit $status
-
-      - name: Write job summary
-        if: always()
-        run: |
-          {
-            echo "## Published LazyCodex smoke"
-            echo
-            echo "| Field | Value |"
-            echo "| --- | --- |"
-            echo "| Result | \`${{ job.status }}\` |"
-            echo "| Workflow | \`${{ github.workflow }}\` |"
-            echo "| Event | \`${{ github.event_name }}\` |"
-            echo "| Ref | \`${{ github.ref_name }}\` |"
-            echo
-            echo "### What this job checks"
-            echo
-            echo "- Runs non-blocking smoke checks against \`lazycodex-ai@latest\`."
-            echo "- Verifies dry-run install and doctor command routing from an isolated temp directory."
-            echo
-            echo "### If this fails"
-            echo
-            echo "Treat warnings as registry or alias drift signals; this job is intentionally non-blocking."
-          } >> "$GITHUB_STEP_SUMMARY"
-
   build:
     needs: [ci-mode]
     runs-on: ubuntu-latest
@@ -641,22 +339,6 @@ jobs:
           test -f dist/index.js || (echo "ERROR: dist/index.js not found!" && exit 1)
           test -f dist/index.d.ts || (echo "ERROR: dist/index.d.ts not found!" && exit 1)
 
-      # `bun run build` regenerates both JSON Schema artifacts, and every job
-      # builds before it tests, so tests/omo-schema-freshness.test.ts compares
-      # the regenerated file with itself in CI. Diffing against the commit is
-      # what actually catches a stale committed schema.
-      - name: Verify generated schema artifacts are committed
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        run: |
-          if ! git diff --exit-code -- assets/oh-my-opencode.schema.json assets/omo.schema.json; then
-            echo "::error::Committed JSON Schema artifacts are stale. Run 'bun run build:schema && bun run build:omo-schema' and commit assets/*.schema.json."
-            exit 1
-          fi
-
-      - name: Verify dist bundle tests
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        run: bun test --timeout 20000 packages/omo-opencode/src/shared/dist-bundle-bun-globals.test.ts packages/omo-opencode/src/shared/dist-bundle-prompt-content.test.ts
-
       - name: Write job summary
         if: always()
         shell: bash
@@ -664,126 +346,14 @@ jobs:
           JOB_SUMMARY_TITLE: Root build
           JOB_SUMMARY_STATUS: ${{ job.status }}
           JOB_SUMMARY_DETAILS: |
-            - Builds the distributable OpenCode/Codex packages.
+            - Builds the distributable OpenCode v2 plugin packages.
             - Confirms `dist/index.js` and `dist/index.d.ts` exist.
-            - Fails when the build regenerates `assets/oh-my-opencode.schema.json` or `assets/omo.schema.json` differently from the committed copy.
-            - Runs dist bundle regression tests.
-          JOB_SUMMARY_NEXT: Fix the first failing build prerequisite before debugging downstream dist checks; a stale schema artifact is fixed by `bun run build:schema && bun run build:omo-schema` plus committing the result.
-        run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
-
-  omo-ai-payload-check:
-    needs: [ci-mode]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        with:
-          node-version: "24"
-
-      - uses: oven-sh/setup-bun@v2
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        with:
-          bun-version: "1.4.2"
-
-      - uses: actions/cache@v6
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-1.4.2-${{ hashFiles('bun.lock') }}
-
-      - name: Install dependencies
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        run: bun install --frozen-lockfile
-
-      - name: Build omo-native
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        run: bun run build:omo-native
-
-      - name: Verify omo-ai payload
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        run: node script/verify-omo-ai-payload.mjs
-
-      - name: Verify packed omo-ai consumer
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        run: node packages/omo-native/test/packed-consumer.mjs
-
-      - name: Dry-run publish
-        if: needs.ci-mode.outputs.run_heavy == 'true'
-        # dev carries the last released version, which npm refuses to publish over.
-        # Stamp a throwaway prerelease in this job's checkout so the dry run checks the package, not release timing.
-        run: |
-          npm pkg set version="0.0.0-ci.${{ github.run_id }}.${{ github.run_attempt }}"
-          npm publish --dry-run --ignore-scripts --tag ci
-        working-directory: packages/omo-native
-
-      - name: Write job summary
-        if: always()
-        shell: bash
-        env:
-          JOB_SUMMARY_TITLE: omo-ai payload check
-          JOB_SUMMARY_STATUS: ${{ job.status }}
-          JOB_SUMMARY_DETAILS: |
-            - Builds the omo-native package.
-            - Verifies the omo-ai tarball payload whitelist.
-            - Runs `npm publish --dry-run` to confirm publishability without publishing.
-          JOB_SUMMARY_NEXT: Inspect the failing build, payload verifier, or dry-run publish step.
-        run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
-
-  auto-commit-schema:
-    runs-on: ubuntu-latest
-    needs: [ci-mode, test, typecheck, codex-compatibility, senpi-compatibility, build, omo-ai-payload-check]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.2"
-
-      - uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-1.4.2-${{ hashFiles('bun.lock') }}
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile --ignore-scripts
-
-      - name: Build
-        run: bun run build
-
-      - name: Auto-commit schema changes
-        run: |
-          if git diff --quiet assets/oh-my-opencode.schema.json assets/omo.schema.json; then
-            echo "No schema changes to commit"
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add assets/oh-my-opencode.schema.json assets/omo.schema.json
-            git commit -m "chore: auto-update schema.json"
-            git push
-          fi
-
-      - name: Write job summary
-        if: always()
-        shell: bash
-        env:
-          JOB_SUMMARY_TITLE: Schema auto-commit
-          JOB_SUMMARY_STATUS: ${{ job.status }}
-          JOB_SUMMARY_DETAILS: |
-            - Rebuilds the schema artifacts on `master` pushes.
-            - Commits `assets/oh-my-opencode.schema.json` and `assets/omo.schema.json` only when generation changes them.
-          JOB_SUMMARY_NEXT: If this fails, inspect schema generation first, then check bot write permissions.
+          JOB_SUMMARY_NEXT: Fix the first failing build prerequisite before debugging downstream dist checks.
         run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
 
   draft-release:
     runs-on: ubuntu-latest
-    needs: [ci-mode, test, typecheck, codex-compatibility, senpi-compatibility, build, omo-ai-payload-check]
+    needs: [ci-mode, test, typecheck, build]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/dev' &&

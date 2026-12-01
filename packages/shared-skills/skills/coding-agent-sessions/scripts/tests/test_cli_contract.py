@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -44,7 +43,6 @@ def _payload(text_value: str) -> JsonMap:
 def _run(root: Path, *args: str) -> JsonMap:
     env = os.environ.copy()
     env["APPDATA"] = str(root / "appdata")
-    env["CODEX_HOME"] = str(root)
     env["HOME"] = str(root / "home")
     env["OPENCODE_HOME"] = str(root / "opencode-home")
     proc = subprocess.run(
@@ -66,19 +64,6 @@ def _write_jsonl(path: Path, rows: list[JsonMap]) -> None:
 def _fixture_root(tmp_path: Path) -> Path:
     root = tmp_path / "agents"
     root.mkdir(parents=True)
-    with sqlite3.connect(root / "state_test.sqlite") as conn:
-        schema = (
-            "CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT NOT NULL, created_at INTEGER NOT NULL, "
-            + "updated_at INTEGER NOT NULL, source TEXT NOT NULL, model_provider TEXT NOT NULL, cwd TEXT NOT NULL, "
-            + "model TEXT, first_user_message TEXT NOT NULL DEFAULT '', tokens_used INTEGER NOT NULL DEFAULT 0, "
-            + "agent_nickname TEXT, agent_role TEXT)"
-        )
-        row = (
-            "INSERT INTO threads VALUES ('codex-alpha', '/tmp/codex-alpha.jsonl', 100, 200, 'cli', 'openai', "
-            + "'/tmp/work', 'gpt-5', 'alpha rollout fix', 9, NULL, NULL)"
-        )
-        _ = conn.execute(schema)
-        _ = conn.execute(row)
     _write_jsonl(
         root / "transcripts" / "claude-beta.jsonl",
         [
@@ -98,7 +83,7 @@ def test_find_searches_all_platforms_and_explains_matches(tmp_path: Path) -> Non
         platform = item["platform"]
         assert isinstance(platform, str)
         platforms.add(platform)
-    assert platforms == {"codex", "claude"}
+    assert platforms == {"claude"}
     for item in results:
         reasons = _rows(item, "match_reasons")
         assert reasons, f"missing match reasons for {item}"
@@ -109,11 +94,11 @@ def test_find_searches_all_platforms_and_explains_matches(tmp_path: Path) -> Non
 
 
 def test_platform_filter_narrows_find_results(tmp_path: Path) -> None:
-    payload = _run(_fixture_root(tmp_path), "find", "alpha", "--platform", "codex")
+    payload = _run(_fixture_root(tmp_path), "find", "alpha", "--platform", "claude")
 
     results = _rows(payload, "results")
     assert len(results) == 1
-    assert results[0]["platform"] == "codex"
+    assert results[0]["platform"] == "claude"
 
 
 def test_find_matches_a_user_event_between_the_first_and_last_prompts(tmp_path: Path) -> None:

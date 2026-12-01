@@ -1,73 +1,33 @@
 import { Plugin } from "@opencode/plugin"
-import { z } from "zod"
 import { registerAgents } from "./agents"
-import { registerBoulderContinuation } from "./boulder-continuation/register"
+import { registerCommands } from "./commands"
 import { registerMcp } from "./mcp"
-import { registerOrchestration } from "./orchestration"
 import { registerSkills } from "./skills"
-import { registerToolsAndHooks } from "./tools"
-import { SIDEBAR_EVENT, SIDEBAR_METHOD, sidebarRpcDefinition } from "./tui-sidebar/definition"
-import { createSidebarChannel } from "./tui-sidebar/channel"
 
 /**
- * [OMC] v2 entry point — full server-side wiring (tasks 9-15).
+ * [OMC] v2 entry point — native-first registration.
  *
- * This is the opencode v2 plugin contract port of the V1 `PluginModule`
- * server entry (src/index.ts → testing/create-plugin-module.ts). The TUI
- * binding layer is exposed as a separate `tui` entrypoint
- * (`src/v2/tui-entry.ts`, package exports `./tui`) mirroring the V1
- * `PluginModule { server, tui }` shape via `Host.resolve`
- * `Entrypoints{server, tui, rpc}`.
+ * The plugin composes exactly four registers over the native OpenCode v2
+ * extension points: agents (`agent.transform` + the doctrine `session.hook`),
+ * skills (`skill.transform`), MCP servers (`mcp.transform`) and commands
+ * (`command.transform` + the turn-completion subscription that drives the
+ * boulder completion transition). Tools, orchestration and the goal loop belong
+ * to the native harness, so no additional wiring is composed here; the command
+ * bridge is the only continuation logic this plugin owns.
  *
- * Every feature register is isolated: one feature failing to register must
- * not take down the rest of the plugin. Cleanup functions are composed and
- * invoked in reverse registration order.
+ * Each register is isolated: one failing to register must not take down the
+ * rest of the plugin. Cleanup functions are composed and invoked in reverse
+ * registration order.
  */
-const bootstrapRpc = {
-  id: "omo",
-  methods: {
-    status: {
-      input: z.object({}),
-      output: z.object({ ok: z.boolean(), stage: z.string() }),
-    },
-  },
-  events: {},
-}
-
 export const omoV2Plugin = Plugin.define({
   id: "oh-my-openagent",
   async setup(ctx) {
-    await ctx.rpc.register(bootstrapRpc, {
-      status: async () => ({ ok: true, stage: "bootstrap" }),
-    })
-
     const cleanups: Array<() => Promise<void>> = []
-
-    try {
-      const sidebar = createSidebarChannel(ctx)
-      const sidebarRpc = await ctx.rpc.register(sidebarRpcDefinition, {
-        [SIDEBAR_METHOD]: async () => sidebar.snapshot(),
-      })
-      cleanups.push(
-        await sidebar.start((snapshot) => sidebarRpc.events.emit(SIDEBAR_EVENT, snapshot)),
-      )
-    } catch (error) {
-      console.error("[OMC] v2 sidebar channel failed:", error)
-    }
-
-    const disposeTools = await registerToolsAndHooks(ctx)
-    cleanups.push(disposeTools)
 
     try {
       cleanups.push(await registerAgents(ctx))
     } catch (error) {
       console.error("[OMC] v2 registerAgents failed:", error)
-    }
-
-    try {
-      cleanups.push(await registerOrchestration(ctx))
-    } catch (error) {
-      console.error("[OMC] v2 registerOrchestration failed:", error)
     }
 
     try {
@@ -83,9 +43,9 @@ export const omoV2Plugin = Plugin.define({
     }
 
     try {
-      cleanups.push(await registerBoulderContinuation(ctx))
+      cleanups.push(await registerCommands(ctx))
     } catch (error) {
-      console.error("[OMC] v2 registerBoulderContinuation failed:", error)
+      console.error("[OMC] v2 registerCommands failed:", error)
     }
 
     return async () => {

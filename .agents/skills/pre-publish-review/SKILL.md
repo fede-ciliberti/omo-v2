@@ -21,13 +21,12 @@ Every phase classifies evidence and risk across:
 |---|---|---|
 | `omo pure components` | Core packages, MCP packages, shared skills, reusable scripts, platform binary inputs | Patch/minor/major impact for shared logic consumed by adapters. |
 | `omo opencode` | Root `oh-my-opencode` / `oh-my-openagent`, `src/`, OpenCode plugin hooks/tools/CLI/config/docs, `.opencode/`, `.agents/` | Semver bump for the OpenCode/OpenAgent npm release. |
-| `omo codex` | `packages/omo-codex`, `lazycodex-ai`, Codex plugin metadata/hooks, bundled MCP runtimes, `code-yeongyu/lazycodex` marketplace payload | Codex adapter bump, LazyCodex npm publish risk, and marketplace/GitHub release need. |
 
 ---
 
 ## Phase 0: Detect Unpublished Changes
 
-Run `/get-unpublished-changes` FIRST. This is the single source of truth for what changed and must include `omo pure components`, `omo opencode`, and `omo codex` layer-specific version recommendations.
+Run `/get-unpublished-changes` FIRST. This is the single source of truth for what changed and must include `omo pure components` and `omo opencode` layer-specific version recommendations.
 
 ```
 skill(name="get-unpublished-changes")
@@ -71,7 +70,7 @@ Use the `/get-unpublished-changes` output as the starting point — it already g
 3. Target **up to 10 groups**. If fewer than 10 commits, each commit is its own group. If more than 10 logical areas, merge the smallest groups.
 4. For each group, extract:
    - **Group name**: Short descriptive label (e.g., "agent-model-resolution", "hook-system-refactor")
-   - **Release layer(s)**: `omo pure components`, `omo opencode`, `omo codex`
+   - **Release layer(s)**: `omo pure components`, `omo opencode`
    - **Commits**: List of commit hashes and messages
    - **Files**: Changed files in this group
    - **Diff**: The relevant portion of the full diff (`git diff v${PUBLISHED}..HEAD -- {group files}`)
@@ -80,19 +79,16 @@ Use the `/get-unpublished-changes` output as the starting point — it already g
 
 ## Phase 2: Spawn All Agents
 
-Launch ALL agents in a single turn. Every agent uses `run_in_background=true`. No sequential launches.
+Launch ALL agents in a single turn. Every `subagent` call is background; completion arrives as a session notification. No sequential launches.
 
 ### Layer 1: Ultrabrain Per-Change Analysis (up to 10)
 
 For each change group, spawn one ultrabrain agent. Each gets only its portion of the diff — not the full changeset.
 
 ```
-task(
-  category="ultrabrain",
-  model="gpt-5.6-sol",
-  run_in_background=true,
-  load_skills=[],
-  description="Deep analysis: {GROUP_NAME}",
+subagent({
+  agent: "sisyphus-junior",
+  description: "Deep analysis: {GROUP_NAME}",
   prompt="""
 <review_type>PER-CHANGE DEEP ANALYSIS</review_type>
 <change_group>{GROUP_NAME}</change_group>
@@ -164,14 +160,13 @@ OUTPUT FORMAT:
 Spawn a sub-agent that loads the `/review-work` skill. The review-work skill runs manual QA on the real surface itself, then launches ONE gate reviewer (oracle) that audits goal compliance, code quality, security, missed context, and the QA evidence. The review passes only on a clean QA matrix plus APPROVE.
 
 ```
-task(
-  category="unspecified-high",
-  model="gpt-5.6-sol",
-  run_in_background=true,
-  load_skills=["review-work"],
-  description="Run /review-work on all unpublished changes",
+subagent({
+  agent: "sisyphus-junior",
+  description: "Run /review-work on all unpublished changes",
   prompt="""
 Run /review-work on the unpublished changes between v{PUBLISHED} and HEAD.
+
+Load the `review-work` skill from the skill tree and follow it exactly.
 
 GOAL: Review all changes heading into npm publish of oh-my-opencode. These changes span {COMMIT_COUNT} commits across {FILE_COUNT} files.
 
@@ -195,12 +190,9 @@ Follow the /review-work skill flow exactly — run the manual QA phase, launch t
 The oracle gets the full picture — all commits, full diff stat, and changed file list. It provides the final release readiness assessment.
 
 ```
-task(
-  subagent_type="oracle",
-  model="gpt-5.6-sol",
-  run_in_background=true,
-  load_skills=[],
-  description="Oracle: overall release synthesis and version bump recommendation",
+subagent({
+  agent: "oracle",
+  description: "Oracle: overall release synthesis and version bump recommendation",
   prompt="""
 <review_type>RELEASE SYNTHESIS — OVERALL ASSESSMENT</review_type>
 
@@ -270,7 +262,7 @@ SYNTHESIS CHECKLIST:
 OUTPUT FORMAT:
 <verdict>SAFE / CAUTION / RISKY / BLOCK</verdict>
 <recommended_version_bump>PATCH / MINOR / MAJOR</recommended_version_bump>
-<layer_specific_version_bump>omo pure components: PATCH/MINOR/MAJOR; omo opencode: PATCH/MINOR/MAJOR; omo codex: PATCH/MINOR/MAJOR</layer_specific_version_bump>
+<layer_specific_version_bump>omo pure components: PATCH/MINOR/MAJOR; omo opencode: PATCH/MINOR/MAJOR</layer_specific_version_bump>
 <version_bump_justification>Why this bump level</version_bump_justification>
 <release_coherence>Assessment of whether changes belong in one release</release_coherence>
 <breaking_changes>
@@ -297,7 +289,7 @@ OUTPUT FORMAT:
 
 ## Phase 3: Collect Results
 
-As agents complete (system notifications), collect via `background_output(task_id="...")`.
+As agents complete (system notifications), read each child's reported result from its completion notification — do not poll.
 
 Track completion in a table:
 
@@ -358,7 +350,6 @@ Compile the final report:
 |---|---|---|
 | omo pure components | PATCH/MINOR/MAJOR | ... |
 | omo opencode | PATCH/MINOR/MAJOR | ... |
-| omo codex | PATCH/MINOR/MAJOR | ... |
 
 ---
 
@@ -419,7 +410,7 @@ Compile the final report:
 |-----------|----------|
 | Publishing without waiting for all agents | **CRITICAL** |
 | Spawning ultrabrains sequentially instead of in parallel | CRITICAL |
-| Using `run_in_background=false` for any agent | CRITICAL |
+| Serializing subagent calls instead of launching them in one turn | CRITICAL |
 | Skipping the Oracle synthesis | HIGH |
 | Not reading file contents for Oracle (it cannot read files) | HIGH |
 | Grouping all changes into 1-2 ultrabrains instead of distributing | HIGH |

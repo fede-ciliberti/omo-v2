@@ -80,7 +80,7 @@ def is_redirect_stub(text: str, *, target_url: Optional[str] = None) -> bool:
 
 
 class Verdict(Enum):
-    """Three-level classification (Codex suggestion — avoid binary)."""
+    """Three-level classification (review suggestion — avoid binary)."""
 
     STRONG_OK = "strong_ok"      # passes all layers incl. success_selectors
     WEAK_OK = "weak_ok"          # passes 1-3 but no positive proof available
@@ -125,7 +125,7 @@ def _selector_hits(body: str, selectors: list[str]) -> Optional[list[str]]:
     """Return matched-selector list, or None if BS4 is unavailable.
 
     Distinguishing None (dependency missing) from [] (nothing matched) lets
-    the caller classify as UNKNOWN vs CHALLENGE correctly (Codex review: do
+    the caller classify as UNKNOWN vs CHALLENGE correctly (review note: do
     not let dependency failure masquerade as a WAF outcome).
     """
     if BeautifulSoup is None:

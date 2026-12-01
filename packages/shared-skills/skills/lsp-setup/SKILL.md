@@ -78,10 +78,10 @@ file extension. Write config only to: pick between competing servers, set a
 `priority`, pass `initialization` options, override `extensions`, set `env`, or
 `disable` a server.
 
-Two project-scoped config files, **identical JSON shape**:
+One project-scoped config file and its user-level twin, **identical JSON shape**:
 
-- Codex harness → `.codex/lsp-client.json` (user: `~/.codex/lsp-client.json`)
-- OpenCode/omo harness → `.opencode/lsp.json` (also `.omo/lsp.json`)
+- Project config → `.opencode/lsp.json` (also `.omo/lsp.json`)
+- User config → `~/.config/opencode/lsp.json`
 
 ```jsonc
 {
@@ -100,12 +100,12 @@ Two project-scoped config files, **identical JSON shape**:
 
 Rules enforced by `config-loader.ts`:
 
-- In a **project** config (`.codex/lsp-client.json`, `.opencode/lsp.json`) an
+- In a **project** config (`.opencode/lsp.json`) an
   entry whose id is a **builtin** server inherits `command` automatically — you
   only override `extensions` / `priority` / `initialization`. A non-builtin id
   in a project config is **ignored**.
 - To define a **fully custom** (non-builtin) server with its own `command`, put
-  it in the **user** config (`~/.codex/lsp-client.json`, or the path set by
+  it in the **user** config (`~/.config/opencode/lsp.json`, or the path set by
   `LSP_TOOLS_MCP_USER_CONFIG`), where `command` + `extensions` are honored.
 - Project entries win over user entries; both win over builtin defaults.
 

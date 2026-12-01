@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Bundles the omowright library (root devDependency) into the `browser` skill as one
-// self-contained ESM file plus the page bundle it reads at import time, so both editions ship the
+// self-contained ESM file plus the page bundle it reads at import time, so the plugin ships the
 // attached/owned browser engines without a nested node_modules tree. Mirrors the runtime-staging
-// contract of packages/omo-senpi/plugin/scripts/stage-ast-grep-mcp-runtime.mjs (manifest, sha256,
+// contract of the ast-grep runtime staging script (manifest, sha256,
 // `--check` freshness gate).
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"

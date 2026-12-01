@@ -408,7 +408,7 @@ describe("idle timeout", () => {
   })
 
   test("#given an explicitly zero idle timeout #when the server idles on a held-open pipe #then no idle timer is created", async () => {
-    // Callers on no-respawn hosts (codex: lsp proxy, git_bash) pin
+    // Callers on no-respawn hosts (lsp stdio server) pin
     // idleTimeoutMs: 0 and rely on zero meaning "no timer at all": the loop
     // must park until stdin closes or the parent
     // dies — never be torn down by a default timer that became live in #6548.

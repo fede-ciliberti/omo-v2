@@ -29,13 +29,6 @@ function rootTestJob(): string {
   return workflow.slice(start, end)
 }
 
-function senpiCompatibilityJob(): string {
-  const start = workflow.indexOf("  senpi-compatibility:\n")
-  const end = workflow.indexOf("\n  lazycodex-published-smoke:", start)
-  if (start < 0 || end < 0) throw new Error("Senpi compatibility job not found")
-  return workflow.slice(start, end)
-}
-
 function quotedPatterns(config: string): readonly string[] {
   return [...config.matchAll(/"([^"]+\/\*\*)"/g)].map((match) => match[1] ?? "")
 }
@@ -69,14 +62,14 @@ describe("root test CI partition", () => {
   test("#given global zauc mocks #when Windows root tests are partitioned #then omo-opencode stays in one process", () => {
     const job = rootTestJob()
 
-    expect(job).toContain("bun test --timeout 20000 packages/omo-opencode packages/memory-core")
+    expect(job).toContain("bun test --timeout 20000 packages/omo-opencode packages/model-core")
     expect(job).toContain(
       '-TestArguments @("--config=bunfig.win2.parallel.toml", "test", "--parallel")',
     )
     expect(existsSync(win2ConfigPath)).toBe(true)
     expect(existsSync(win2ParallelConfigPath)).toBe(true)
     expect(quotedPatterns(readFileSync(win2ConfigPath, "utf8"))).toContain("packages/omo-opencode/**")
-    expect(quotedPatterns(readFileSync(win2ConfigPath, "utf8"))).toContain("packages/memory-core/**")
+    expect(quotedPatterns(readFileSync(win2ConfigPath, "utf8"))).toContain("packages/model-core/**")
   })
 
   test("#given the shared quarantine module #when a parallel leg is rendered #then its serial command lists exactly those files", () => {
@@ -126,14 +119,6 @@ describe("root test CI partition", () => {
     expect(posixStep.indexOf(serialQuarantineCommand())).toBeLessThan(
       posixStep.indexOf("bun --config=bunfig.win2.parallel.toml test --timeout 20000"),
     )
-  })
-
-  test("#given the dedicated Senpi compatibility job #when root tests run #then omo-senpi is excluded on every OS", () => {
-    expect(quotedPatterns(rootConfig)).toContain("packages/omo-senpi/**")
-    expect(quotedPatterns(readFileSync(win2ParallelConfigPath, "utf8"))).toContain(
-      "packages/omo-senpi/**",
-    )
-    expect(quotedPatterns(readFileSync(win2ConfigPath, "utf8"))).toContain("packages/omo-senpi/**")
   })
 
   test("#given measured package groups #when the matrix command is rendered #then native file sharding is not used", () => {
@@ -209,36 +194,6 @@ describe("root test CI partition", () => {
     expect(job).toContain('-Invocation "shard-2-quarantine"')
     expect(job).toContain('-Invocation "shard-2-remainder"')
     expect(job).toContain("WINDOWS_TEST_SHARD: ${{ matrix.shard }}")
-  })
-
-  test("#given Windows Senpi compatibility tests #when the package gate runs #then telemetry wraps the flaky test invocation", () => {
-    const job = senpiCompatibilityJob()
-    const windowsStepName = "      - name: Run Senpi compatibility tests with Windows telemetry"
-    const windowsStepStart = job.indexOf(windowsStepName)
-
-    expect(
-      windowsStepStart,
-      "Windows Senpi compatibility tests must be telemetry-wrapped",
-    ).toBeGreaterThanOrEqual(0)
-
-    const windowsStep = job.slice(
-      windowsStepStart,
-      job.indexOf("      - name: Upload Windows Senpi telemetry", windowsStepStart),
-    )
-    const uploadStep = job.slice(
-      job.indexOf("      - name: Upload Windows Senpi telemetry"),
-      job.indexOf("      - name: Write job summary"),
-    )
-
-    expect(windowsStep).toContain("runner.os == 'Windows'")
-    expect(windowsStep).toContain("shell: pwsh")
-    expect(windowsStep).toContain("& .github/scripts/windows-ci-telemetry.ps1")
-    expect(windowsStep).toContain('-Invocation "senpi-compatibility"')
-    expect(windowsStep).toContain('-TestArguments @("test", "packages/omo-senpi")')
-    expect(windowsStep).toContain("exit $LASTEXITCODE")
-    expect(uploadStep).toContain("if: always() && runner.os == 'Windows'")
-    expect(uploadStep).toContain("continue-on-error: true")
-    expect(uploadStep).toContain("uses: actions/upload-artifact@v6")
   })
 
   test("#given Windows telemetry files #when a matrix leg finishes #then immutable artifacts always upload without gating", () => {

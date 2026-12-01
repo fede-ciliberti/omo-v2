@@ -1,16 +1,16 @@
 # Terms of Service
 
-Last revised: April 11, 2026
+Last revised: November 30, 2026
 
-These Terms of Service govern your use of oh-my-opencode and oh-my-openagent, including the published CLI package, the OpenCode plugin runtime, the repository, and related distribution materials.
+These Terms of Service govern your use of oh-my-opencode and oh-my-openagent, including the published plugin package, the OpenCode plugin runtime, the repository, and related distribution materials.
 
-For these Terms, "Application" means the published `oh-my-opencode` package and plugin. "Service" means the Application and related project distribution surfaces. "We" and "our" refer to the maintainer of oh-my-opencode. "You" refer to the individual or entity using the Service.
+For these Terms, "Application" means the published `oh-my-opencode` / `oh-my-openagent` plugin package and the runtime it registers in a host. "Service" means the Application and related project distribution surfaces. "We" and "our" refer to the maintainer of oh-my-opencode. "You" refer to the individual or entity using the Service.
 
 By accessing or using the Service, you agree to these Terms. If you do not agree, do not use the Service.
 
 ## 1. License
 
-Your use of the source code is governed by the repository license in [LICENSE.md](../../LICENSE.md). Your use of packaged releases, binaries, and hosted project surfaces is also subject to these Terms.
+Your use of the source code is governed by the repository license in [LICENSE.md](../../LICENSE.md). Your use of packaged releases and hosted project surfaces is also subject to these Terms.
 
 ## 2. Your Use of the Service
 
@@ -24,11 +24,11 @@ You must not use the Service to violate law, infringe rights, or interfere with 
 
 ## 3. User Content
 
-You retain ownership of your code, prompts, files, and other content. Except for the limited anonymous telemetry described in the Privacy Policy, the Application is intended to run locally and does not transmit your repository contents to us as part of ordinary use.
+You retain ownership of your code, prompts, files, and other content. The Application runs locally and transmits no telemetry and no repository contents to us. Network access happens only through the host, the model providers and the MCP services you configured; see the [Privacy Policy](./privacy-policy.md).
 
 ## 4. Third-Party Services
 
-The Service depends on or interoperates with third-party tools and providers, including OpenCode, model providers, package registries, repository hosts, and analytics infrastructure. Their availability and terms are outside our control.
+The Service depends on or interoperates with third-party tools and providers, including OpenCode, model providers, MCP services, package registries and repository hosts. Their availability and terms are outside our control.
 
 ## 5. Feedback
 

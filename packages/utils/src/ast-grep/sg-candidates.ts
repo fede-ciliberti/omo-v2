@@ -40,8 +40,6 @@ function omoRuntimeCandidates(options: {
   const slug = runtimeSlug(options.platform, options.arch)
   const paths: string[] = []
   if (options.runtimeDir !== undefined) paths.push(join(options.runtimeDir, binaryName))
-  const codexHome = nonEmptyValue(options.env["CODEX_HOME"])
-  if (codexHome !== null) paths.push(join(codexHome, "runtime", "ast-grep", slug, binaryName))
   paths.push(join(options.homeDir, ".omo", "runtime", "ast-grep", slug, binaryName))
   return paths.map((path) => candidate("omo-runtime", path))
 }
@@ -55,9 +53,8 @@ function skillBinCandidates(options: {
   const directories: string[] = []
   const cacheDir = nonEmptyValue(options.env[AST_GREP_BIN_DIR_ENV_KEY])
   if (cacheDir !== null) directories.push(cacheDir)
-  // `packageDir` covers a binary shipped next to its consumer, e.g. `<pkg>/bin/ast-grep`. No
-  // caller supplies it yet; the ast-grep-mcp server component (plan todo 11) passes its own
-  // package root here so a bundled binary outranks PATH.
+  // `packageDir` covers a binary shipped next to its consumer, e.g. `<pkg>/bin/ast-grep`, so a
+  // bundled binary outranks PATH. No current caller supplies it.
   if (options.packageDir !== undefined) directories.push(join(options.packageDir, "bin"))
   return directories.flatMap((directory) => names.map((name) => candidate("skill-bin", join(directory, name))))
 }

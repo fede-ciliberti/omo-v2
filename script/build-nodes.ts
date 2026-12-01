@@ -5,45 +5,27 @@ export type BuildNode = {
 	deps: string[]
 }
 
-const OPENTUI_EXTERNALS = ["@opentui/core", "@opentui/keymap", "@opentui/solid"]
-
 export const BUILD_NODES: BuildNode[] = [
-	{ id: "git-bash-mcp", command: "bun", args: ["run", "build:git-bash-mcp"], deps: [] },
-	{ id: "ast-grep-mcp", command: "bun", args: ["run", "build:ast-grep-mcp"], deps: [] },
 	{ id: "lsp-tools-mcp", command: "bun", args: ["run", "build:lsp-tools-mcp"], deps: [] },
-	{ id: "lsp-daemon", command: "bun", args: ["run", "build:lsp-daemon"], deps: [] },
-	{ id: "codex-plugin", command: "bun", args: ["run", "build:codex-plugin"], deps: ["git-bash-mcp", "lsp-tools-mcp", "lsp-daemon"] },
-	{ id: "senpi-plugin", command: "bun", args: ["run", "build:senpi-plugin:stage"], deps: ["ast-grep-mcp", "lsp-daemon", "codex-plugin"] },
-	// V2 port (task 18): entry points retargeted from the removed V1-line sources
-	// (src/index.ts, src/tui.ts, src/cli/index.ts) to the V2 plugin entries.
-	// The V1 CLI nodes ("cli", "cli-node") are dropped: the `omo` CLI is a thin wrapper
-	// around omo-native and was never part of the port scope. Full retarget
-	// (package.json exports, installer) is finalized in task 22.
+	// Entry points are the V2 plugin entries. The former V1 index/tui/CLI nodes are
+	// dropped: the plugin ships no CLI and no second harness.
 	{ id: "index", command: "bun", args: ["build", "packages/omo-opencode/src/v2/index.ts", "--outdir", "dist", "--target", "bun", "--format", "esm", "--external", "zod", "--external", "@opencode/plugin", "--external", "@opencode/plugin/tui", "--external", "@opencode/client"], deps: [] },
-	{ id: "tui", command: "bun", args: ["build", "packages/omo-opencode/src/v2/tui-entry.ts", "--outdir", "dist", "--target", "bun", "--format", "esm", ...OPENTUI_EXTERNALS.flatMap((name) => ["--external", name]), "--external", "zod", "--external", "@opencode/plugin", "--external", "@opencode/plugin/tui", "--external", "@opencode/client"], deps: [] },
+	// Canonical project content (.agents -> dist/content). Independent of the plugin bundle:
+	// `registerSkills` / `registerCommands` resolve it from the built dist at runtime.
+	{ id: "content", command: "bun", args: ["run", "build:content"], deps: [] },
 	{ id: "shared-skills-assets", command: "bun", args: ["run", "build:shared-skills-assets"], deps: ["index"] },
 	{ id: "node-require-shim", command: "bun", args: ["run", "build:node-require-shim"], deps: ["index"] },
 	{ id: "declarations", command: "tsc", args: ["--emitDeclarationOnly"], deps: [] },
-	{ id: "codex-install", command: "bun", args: ["run", "build:codex-install"], deps: [] },
-	{ id: "schema", command: "bun", args: ["run", "build:schema"], deps: [] },
-	{ id: "omo-schema", command: "bun", args: ["run", "build:omo-schema"], deps: [] },
 ]
 
 /**
  * A profile names the nodes a consumer actually needs; its dependency closure is added
  * automatically.
  *
- * `omo-native` keeps the two MCP runtime dists the binary embeds. They cannot be left to
- * `ensurePrebuiltNativeInputs`, which builds them only when the artifact is ABSENT: a dist left
- * in the cache clone by an older commit would then be embedded under the new commit's
- * provenance. Everything else this graph emits (the OpenCode plugin bundle, the Codex Light
- * plugin and its components, the CLI, the TUI, schemas, declarations, and the source-tree copy
- * of the Senpi plugin that `build-omo-native.ts` rebuilds for itself) is never read by the
- * binary build.
+ * The former compiled-binary release path is gone: there is no artifact left that consumes a
+ * partial node subset.
  */
-export const BUILD_PROFILES: Record<string, readonly string[]> = {
-	"omo-native": ["lsp-daemon", "ast-grep-mcp"],
-}
+export const BUILD_PROFILES: Record<string, readonly string[]> = {}
 
 export function selectBuildNodes(
 	graph: readonly BuildNode[],

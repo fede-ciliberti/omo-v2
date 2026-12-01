@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# Cross-harness teardown for oh-my-openagent dev environments.
+# Dev-environment teardown for oh-my-openagent.
 #
 # Default: remove only regenerable transient artifacts (build-info, OS junk).
 # It NEVER touches source, node_modules, dist, or anything outside the repo.
 # Pass --deep to also drop build outputs and dependencies for a full reset
 # (regenerate with script/agent/setup.sh).
-#
-# Run directly for synchronous cleanup. Claude Code SessionEnd uses
-# cleanup-hook.sh so shutdown cannot cancel this worker mid-traversal.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { registerAgents } from "../../src/v2/agents"
+import { OMO_AGENTS, evaluate, registered } from "./fixtures/permission-harness"
 
 /**
  * Permission contract for the OMO v2 agents.
@@ -11,84 +11,6 @@ import { registerAgents } from "../../src/v2/agents"
  * blocks forever. These tests pin the invariant: no known action may resolve to
  * `ask`, and the explicit denies must keep winning.
  */
-
-type Rule = { action: string; resource: string; effect: "allow" | "deny" | "ask" }
-
-type Agent = {
-  id: string
-  name?: string
-  description?: string
-  mode?: string
-  system?: string
-  hidden?: boolean
-  color?: string
-  permissions: Rule[]
-}
-
-// Mirrors opencode core: `*` = zero or more chars, `?` = one char, whole value.
-function matches(pattern: string, value: string) {
-  const source = pattern
-    .split("")
-    .map((char) => (char === "*" ? ".*" : char === "?" ? "." : char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
-    .join("")
-  return new RegExp(`^${source}$`).test(value)
-}
-
-// Mirrors opencode core `Permission.evaluate`: last matching rule wins, default ask.
-function evaluate(action: string, resource: string, rules: readonly Rule[]): Rule {
-  return (
-    [...rules].reverse().find((rule) => matches(rule.action, action) && matches(rule.resource, resource)) ?? {
-      action,
-      resource: "*",
-      effect: "ask",
-    }
-  )
-}
-
-function fakeContext(seed: string[]) {
-  const agents = new Map<string, Agent>()
-  for (const id of seed) agents.set(id, { id, permissions: [] })
-
-  const ctx = {
-    agent: {
-      transform: async (fn: (editor: unknown) => void) => {
-        fn({
-          list: () => [...agents.values()],
-          get: (id: string) => agents.get(id),
-          update: (id: string, mutate: (agent: Agent) => void) => {
-            const agent = agents.get(id) ?? { id, permissions: [] }
-            mutate(agent)
-            agents.set(id, agent)
-          },
-          default: () => {},
-          remove: (id: string) => agents.delete(id),
-        })
-      },
-      list: async () => ({ data: [...agents.values()] }),
-    },
-    rpc: {
-      register: async () => ({ dispose: async () => {} }),
-    },
-    session: { create: async () => ({ id: "ses_test", agent: "sisyphus" }) },
-  }
-
-  return { ctx, agents }
-}
-
-// Builtin ids the registration touches plus the OMO agent ids.
-const BUILTIN = ["build", "plan", "general", "explore", "title", "summary", "compaction"]
-const OMO_AGENTS = [
-  "sisyphus",
-  "hephaestus",
-  "prometheus",
-  "oracle",
-  "librarian",
-  "explore",
-  "multimodal-looker",
-  "metis",
-  "momus",
-  "sisyphus-junior",
-]
 
 // Every action the v2 permission evaluator can receive (docs/permissions).
 const ACTIONS = [
@@ -107,14 +29,10 @@ const ACTIONS = [
   "opencode_list_mcp_resources",
   "opencode_read_mcp_resource",
   "brave_search_brave_web_search",
-  "call_omo_agent",
 ]
 
-async function registered() {
-  const { ctx, agents } = fakeContext([...BUILTIN, ...OMO_AGENTS])
-  await registerAgents(ctx as never)
-  return agents
-}
+// The V1 tool names that must never survive as permission actions.
+const V1_ALIASES = ["bash", "task", "apply_patch", "write"]
 
 describe("OMO v2 agent permissions", () => {
   it("never falls through to `ask` for a known action", async () => {
@@ -137,10 +55,9 @@ describe("OMO v2 agent permissions", () => {
     const agents = await registered()
     const effect = (id: string, action: string) => evaluate(action, "*", agents.get(id)?.permissions ?? []).effect
 
-    // Orchestrators delegate, but never re-enter the OMO dispatch tool.
+    // Orchestrators delegate through the native `subagent` action.
     expect(effect("sisyphus", "subagent")).toBe("allow")
-    expect(effect("sisyphus", "call_omo_agent")).toBe("deny")
-    expect(effect("hephaestus", "call_omo_agent")).toBe("deny")
+    expect(effect("hephaestus", "subagent")).toBe("allow")
 
     // Read-only consultants must not mutate or spawn work.
     for (const id of ["oracle", "librarian", "explore"]) {
@@ -149,9 +66,8 @@ describe("OMO v2 agent permissions", () => {
     }
     expect(effect("oracle", "external_directory")).toBe("allow")
 
-    // sisyphus-junior may delegate through the OMO tool, not through subagent.
+    // sisyphus-junior is a leaf: no delegation of its own.
     expect(effect("sisyphus-junior", "subagent")).toBe("deny")
-    expect(effect("sisyphus-junior", "call_omo_agent")).toBe("allow")
 
     // multimodal-looker stays read-only.
     expect(effect("multimodal-looker", "read")).toBe("allow")
@@ -160,12 +76,18 @@ describe("OMO v2 agent permissions", () => {
 
   it("uses v2 action names (no inert v1 aliases)", async () => {
     const agents = await registered()
-    const actions = new Set((agents.get("prometheus")?.permissions ?? []).map((rule) => rule.action))
-    expect(actions.has("shell")).toBe(true)
-    expect(actions.has("bash")).toBe(false)
+
+    for (const id of OMO_AGENTS) {
+      const actions = new Set((agents.get(id)?.permissions ?? []).map((rule) => rule.action))
+      expect([id, V1_ALIASES.filter((alias) => actions.has(alias))]).toEqual([id, []])
+    }
+
+    const prometheus = new Set((agents.get("prometheus")?.permissions ?? []).map((rule) => rule.action))
+    expect(prometheus.has("edit")).toBe(true)
+    expect(prometheus.has("subagent")).toBe(true)
 
     const explore = new Set((agents.get("explore")?.permissions ?? []).map((rule) => rule.action))
+    expect(explore.has("edit")).toBe(true)
     expect(explore.has("subagent")).toBe(true)
-    expect(explore.has("task")).toBe(false)
   })
 })

@@ -18,10 +18,7 @@ The lowest-level core package: JSON-RPC 2.0 transport over stdio (line-mode and 
 
 ## CONSUMERS
 
-- `lsp-core/src/mcp.ts` (primary): LSP MCP server.
-- `ast-grep-mcp/src/mcp.ts`: ast-grep MCP server.
-- `git-bash-mcp/src/mcp.ts`: Git Bash MCP server.
-- `lsp-daemon/src/proxy.ts`: stdio MCP proxy; also imports `./record` from `daemon-client.ts`, `request-routing.ts`, `ipc-protocol.ts`.
+- `lsp-tools-mcp` (primary): LSP MCP server.
 
 ## NOTES
 

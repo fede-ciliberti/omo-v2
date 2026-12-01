@@ -54,11 +54,11 @@ afterEach(() => {
 describe("web terminal visual QA helper", () => {
   test("#given a transcript #when rendering evidence #then files and xterm.js color-path metadata are written", async () => {
     // given
-    const rendered = await renderTranscript("capture.txt", "Codex TUI QA", "Codex TUI\n> ready\n")
+    const rendered = await renderTranscript("capture.txt", "OpenCode TUI QA", "OpenCode TUI\n> ready\n")
 
     // then
     expect(rendered.stdoutText).toContain("metadata.json")
-    expect(rendered.text()).toContain("Codex TUI")
+    expect(rendered.text()).toContain("OpenCode TUI")
     expect(rendered.metadata()).toMatchObject({
       connector: "file-raw",
       colorPath: "xterm.js (true color; not tmux)",

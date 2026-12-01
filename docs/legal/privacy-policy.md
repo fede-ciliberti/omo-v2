@@ -1,98 +1,87 @@
 # Privacy Policy
 
-Last updated: August 21, 2026
+Last updated: November 30, 2026
 
-This Privacy Policy explains how oh-my-opencode and oh-my-openagent collect, use, and protect information related to the published CLI package, the OpenCode plugin, and the project website or repository materials where they apply.
+This Privacy Policy explains how `oh-my-opencode` / `oh-my-openagent` handle information. Both
+names refer to the same OpenCode v2 plugin.
 
-For this policy, "Application" means the published `oh-my-opencode` CLI package and the OpenCode plugin runtime it installs. "Service" means the Application and the project distribution surfaces together. "We" and "our" refer to the maintainer of oh-my-opencode. "You" refers to a user of the Service.
+For this policy, "Application" means the published plugin package and the runtime it registers
+in an OpenCode host. "Service" means the Application and the project distribution surfaces
+together. "We" and "our" refer to the maintainer. "You" refers to a user of the Service.
 
-By using the Service, you accept this Privacy Policy and the accompanying Terms of Service in [terms-of-service.md](./terms-of-service.md).
+By using the Service, you accept this Privacy Policy and the accompanying Terms of Service in
+[terms-of-service.md](./terms-of-service.md).
 
-## 1. Information We Collect
+## 1. Information we collect
 
-We collect limited non-personal information needed to operate and improve the Service.
+**The plugin collects no telemetry and sends no analytics events.**
 
-### Automatically collected information
+It does not create an installation identifier, does not report usage, and does not transmit
+your prompts, source files, repository contents, model responses, file paths, hostnames or
+credentials to us. There is no analytics SDK in the plugin runtime and no telemetry endpoint
+to disable.
 
-When anonymous telemetry is enabled, the Application may collect the following anonymous usage events:
+### Local state
 
-- `omo_daily_active`, sent at most once per UTC day per machine when the plugin loads (`reason: "plugin_loaded"`) or when the `run` CLI is invoked (`reason: "run_started"`), used to estimate daily, weekly, and monthly active installations
-- `omo_codex_daily_active`, sent at most once per UTC day per machine when the `omo-codex` adapter is installed (`reason: "install_completed"`) or when its Codex plugin runtime fires on a Codex `SessionStart` hook (`reason: "session_start"`), with the same opt-out posture as `omo_daily_active`
-- Anonymous machine metadata bundled with that event, such as package version, plugin name, runtime, OS family, locale, and timezone
-- A pseudonymous installation identifier derived from a one-way hash of the local hostname
-- The OmO Native event family for the omo-senpi adapter: anonymous product events such as session start, prompt classification buckets, turn token and cost totals, skill and feature usage, parallelism summaries, per-delegation aggregate metrics, and category configuration snapshots. Payloads contain only booleans, counters, buckets, and allowlisted enum values; the full schema is published in [senpi-telemetry.md](../reference/senpi-telemetry.md)
-- Per-delegation aggregate metrics for delegated subagent tasks: terminal status, category and model identifiers masked to a known list, durations, token and cost totals, and follow-up message counts. No task names, prompts, responses, error messages, or file paths are collected; custom category and model names are masked to `custom`
-- The device-reported timezone (an IANA zone name), sent with the session start event
-- An approximate country derived by PostHog on its servers from the IP address of the sending connection. The Application never writes an IP address into any event payload and stores no IP address itself; the derived country is approximate and can be wrong when you use a VPN, proxy, or mobile network, or when a machine is shared or its traffic exits from another region
+The plugin writes only what the boulder bridge needs, inside the projects where you invoke it:
 
-The Application does not create or update PostHog person profiles, and does not collect prompt contents, source files, repository contents, access tokens, API keys, raw hostnames, or runtime error diagnostics through this telemetry path.
+- `.omo/boulder.json` — the work registry (plan path, plan name, status, session ids,
+  optional worktree path);
+- `.omo/plans/` — plan files, written by the planner agent.
 
-### Configuration and local state
+Both live in your working tree and stay there. Deleting them removes all plugin state.
 
-The Application stores local configuration and telemetry deduplication state on your machine to support installation, configuration, and anonymous daily active tracking.
+### Network access
 
-## 2. How Telemetry Works
+The plugin itself makes no outbound request. Network access happens through:
 
-The Application uses PostHog for anonymous product analytics. Telemetry is enabled by default, following the same opt-out posture used in cmux, and is intended only to estimate active installations (daily, weekly, and monthly) so we can understand broad adoption.
+- the **built-in MCP servers** you use (`websearch`, `context7`, `grep_app`), which query
+  their own services with your own credentials;
+- the **OpenCode host** and the **model providers** you configured, for every prompt.
 
-Telemetry can be disabled at any time by setting one of these environment variables before running the CLI or plugin host:
+Those requests are governed by the terms of the services involved, not by this plugin.
 
-```bash
-export OMO_SEND_ANONYMOUS_TELEMETRY=0
-# or
-export OMO_DISABLE_POSTHOG=1
-# codex-only opt-out flags
-export OMO_CODEX_DISABLE_POSTHOG=1
-export OMO_CODEX_SEND_ANONYMOUS_TELEMETRY=0
-```
+## 2. Third-party services
 
-`OMO_CODEX_DISABLE_POSTHOG` and `OMO_CODEX_SEND_ANONYMOUS_TELEMETRY` suppress only `omo-codex` telemetry.
-Global flags (`OMO_DISABLE_POSTHOG`, `OMO_SEND_ANONYMOUS_TELEMETRY`) suppress telemetry for both oh-my-openagent/oh-my-opencode and omo-codex.
+The Service interoperates with, but does not proxy:
 
-When telemetry is disabled, PostHog events are not sent.
+- **npm** and **GitHub** — package distribution, releases, repository hosting;
+- **OpenCode** — the host that loads the plugin;
+- **model providers** — whatever you configured in the host;
+- **MCP services** — whichever servers you query.
 
-For the OpenCode plugin, telemetry can also be disabled in the oh-my-openagent config with `"telemetry": false`.
+Each has its own terms and privacy practices.
 
-## 3. Third-Party Services
+## 3. How we use information
 
-The Service may use third-party providers including:
+We do not receive user information through the plugin. We use the public distribution surfaces
+(npm download counts, GitHub metadata) only in aggregate, to understand adoption.
 
-- **PostHog** for anonymous product analytics
-- **npm** and **GitHub** for package distribution, releases, and repository hosting
-- **OpenCode** and model providers that you configure separately for your own agent usage
+## 4. Data retention
 
-Each third-party service has its own terms and privacy practices.
+We hold no user data, so there is nothing to retain or delete on our side. Your local `.omo`
+state and your host configuration stay on your machine until you remove them.
 
-## 4. How We Use Information
-
-We use collected information to:
-
-- Estimate daily, weekly, and monthly active installations
-- Understand aggregate adoption across operating systems and package versions
-- Maintain and evolve the Service
-
-We do not sell personal information collected through this telemetry path.
-
-## 5. Data Retention
-
-Anonymous analytics are retained only as long as reasonably necessary for understanding adoption. Local telemetry state stored on your machine remains there until removed by you.
-
-## 6. Your Choices
+## 5. Your choices
 
 You may:
 
-- Disable anonymous telemetry through environment variables
-- Remove local configuration or cached state files from your machine
-- Stop using the Service at any time
+- remove the plugin from the host's `plugins` array;
+- delete `.omo/boulder.json` and `.omo/plans/` in any project;
+- disable any built-in MCP server in the host configuration;
+- stop using the Service at any time.
 
-## 7. Security
+## 6. Security
 
-We use reasonable administrative and technical measures to protect the systems we control. No method of transmission or storage is completely secure.
+We use reasonable measures to protect the systems we control. No method of transmission or
+storage is completely secure, and the security of your credentials and repositories is your
+responsibility.
 
-## 8. Changes to This Policy
+## 7. Changes to this policy
 
-We may update this Privacy Policy from time to time. Material updates will be reflected by revising the date at the top of this document.
+Material updates are reflected by revising the date at the top of this document.
 
-## 9. Contact
+## 8. Contact
 
-Questions about this Privacy Policy should be raised through the project repository issue tracker or the maintainer contact channels published in the repository.
+Questions about this Privacy Policy should be raised through the project repository issue
+tracker or the maintainer contact channels published in the repository.

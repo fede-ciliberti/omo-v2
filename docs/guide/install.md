@@ -1,150 +1,84 @@
-# Install OmO
+# Install
 
-One command installs the native `omo` binary for your OS and CPU. You don't need Node.js, npm or Bun.
+oh-my-opencode is an **OpenCode v2 plugin**, not a CLI and not a binary. There is no installer
+to run and no artifact to download: the host imports the package, and the plugin registers
+agents, skills, MCP servers and commands over the native plugin API.
+
+Add it to the `plugins` array of your OpenCode config (`opencode.json`):
+
+```json
+{
+  "plugins": ["oh-my-opencode"]
+}
+```
+
+`oh-my-opencode` and `oh-my-openagent` are the same package; use whichever name your config
+already references. Restart the host after changing the config.
 
 <!-- install-tabs:start -->
+The marketing site renders this block as the interactive install tabs. The widget prints one
+command per platform:
 
-**macOS, Linux, WSL**
+- macOS and Linux: `curl -fsSL https://get.omo.dev/install.sh | bash`
+- Windows PowerShell: `irm https://get.omo.dev/install.ps1 | iex`
+- Windows cmd: `powershell -ExecutionPolicy Bypass -c "irm https://get.omo.dev/install.ps1 | iex"`
 
-```bash
-curl -fsSL https://get.omo.dev/install.sh | bash
-```
-
-**Windows PowerShell**
-
-```powershell
-irm https://get.omo.dev/install.ps1 | iex
-```
-
-**Windows CMD**
-
-```bat
-powershell -ExecutionPolicy Bypass -c "irm https://get.omo.dev/install.ps1 | iex"
-```
+Those one-line commands belong to the site's tabbed widget. The plugin itself is enabled
+through the `plugins` array above, which is the only install mechanism this repository ships.
 
 <!-- install-tabs:end -->
 
-The script picks the build for your OS, CPU and C library, checks it against the release `SHA256SUMS`, and installs it at `~/.local/bin/omo` (`%USERPROFILE%\.local\bin\omo.exe` on Windows). On WSL, run the macOS/Linux command inside your Linux distribution; it installs the Linux build there. The script refuses to run as root or as Administrator, so run it as your own user.
+Two details cover the rest of the config:
 
-Binaries come from get.omo.dev, a CDN copy of each GitHub release. When get.omo.dev can't serve a file, the script downloads the same file from GitHub Releases and checks it the same way.
+- **Pin a version** when reproducibility matters: `"plugins": ["oh-my-opencode@5.1.4"]`.
+- **Use a local build** instead of a published one: run `bun install` and `bun run build` in
+  this checkout, then point the host at the absolute path of the repository root with
+  `"plugins": ["/absolute/path/to/this/repo"]`. `dist/index.js` must exist before the host
+  starts.
 
-## Check the install
+## Requirements
 
-Open a **new** terminal, so it picks up the updated `PATH`, and run:
+- An OpenCode **v2** host (`@opencode/plugin` 2.x). The plugin is built against that API.
+- [Bun](https://bun.sh) only if you build this repository yourself. Loading a published
+  package needs nothing beyond the host.
 
-```bash
-omo --version
-```
+## What lands after install
 
-It prints the installed version. Then open a project, run `omo`, and describe the job.
+| Surface | What the host gets |
+| --- | --- |
+| Agents | The OMC roster (`sisyphus` becomes the default agent) beside the untouched native `build` and `plan` agents |
+| Skills | The project `.agents/skills` tree, the packaged copy in `dist/content/skills`, and the shared bundle from `@oh-my-opencode/shared-skills` |
+| MCP servers | `websearch`, `context7`, `grep_app` and a local stdio `lsp` |
+| Commands | The boulder bridge (`/start-work`, `/ulw-execute`, `/stop-continuation`) plus the packaged commands in `.agents/command` |
 
-If the terminal says `omo: command not found` (or `omo is not recognized` on Windows), see [Fix your PATH](#fix-your-path).
+Each register is isolated: a failing one is logged and the others still run. Nothing about a
+native primitive is replaced.
 
-## Fix your PATH
+## Verify the install
 
-When `~/.local/bin` is not on your `PATH`, the installer adds it for you:
+1. **The roster is visible.** List the available agents. The native `build` and `plan` agents
+   must still be there, with `sisyphus`, `hephaestus`, `prometheus`, `atlas`, `oracle`,
+   `librarian`, `explore`, `multimodal-looker`, `metis`, `momus` and `sisyphus-junior` beside
+   them.
+2. **A skill resolves.** Ask the agent to load a packaged skill by name (for example
+   `ulw-plan`); the packaged set is registered on every catalog build, so it resolves and
+   loads. If it does not, confirm the plugin loaded at all (step 1) and that
+   `dist/content/skills` plus the shared bundle exist; a skill that fails to resolve while
+   the roster is present is a registration problem, not a staging one.
+3. **An MCP server answers.** `context7` and `grep_app` connect on their own. The local `lsp`
+   server needs the vendored server built (`bun run build:lsp-tools-mcp`); until then it stays
+   registered with an inert command instead of failing the plugin.
+4. **The bridge is present.** `/start-work` exists as a command and writes `.omo/boulder.json`
+   only when it is invoked.
 
-| Shell | File the installer edits |
-| :--- | :--- |
-| zsh | `~/.zshrc` (or `$ZDOTDIR/.zshrc`) |
-| bash on macOS | `~/.bash_profile` |
-| bash on Linux and WSL | `~/.bashrc` |
-| fish | `~/.config/fish/conf.d/omo.fish` |
-| any other shell | `~/.profile` |
-| Windows | your User `PATH` environment variable |
+## Updating
 
-On macOS, Linux and WSL the edit is a block between `# >>> omo installer >>>` and `# <<< omo installer <<<`, so running the installer again never adds a second copy. A terminal that was already open does not re-read that file. Open a new one, or add the directory to the current session:
+Repoint the version in `plugins` and restart the host. For a checkout install, pull, run
+`bun install` and `bun run build`, then restart.
 
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-```
+## Next
 
-To add it yourself (for example after installing with `OMO_NO_MODIFY_PATH=1`):
-
-```bash
-# zsh
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-# bash (use ~/.bash_profile on macOS)
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
-# fish
-fish_add_path ~/.local/bin
-```
-
-```powershell
-# Windows PowerShell
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-[Environment]::SetEnvironmentVariable('Path', "$userPath;$HOME\.local\bin", 'User')
-```
-
-On Windows the window you installed from can run `omo` right away. Other terminals see the new `PATH` after you open them again.
-
-If `omo --version` prints something unexpected, another `omo` may come first on your `PATH`. `command -v omo` (macOS, Linux, WSL) or `Get-Command omo` (PowerShell) shows which one runs. The installer also reports an npm or Bun install of `omo-ai` it finds, and leaves it in place.
-
-## Pick a channel or version
-
-The installer follows the `latest` channel, the same release as `omo-ai@latest` on npm. Pass `beta` for the beta channel, or an exact version:
-
-```bash
-curl -fsSL https://get.omo.dev/install.sh | bash -s -- beta
-curl -fsSL https://get.omo.dev/install.sh | bash -s -- 5.1.1
-```
-
-```powershell
-& ([scriptblock]::Create((irm https://get.omo.dev/install.ps1))) beta
-```
-
-Settings, read from the environment:
-
-| Variable | Effect |
-| :--- | :--- |
-| `OMO_INSTALL_DIR` | Install directory (default `~/.local/bin`) |
-| `OMO_NO_MODIFY_PATH=1` | Never edit shell profiles or the User `PATH` |
-| `OMO_INSTALL_BASE_URL` | Download from another mirror instead of `https://get.omo.dev` |
-
-In a pipe, set the variable on the `bash` side: `curl -fsSL https://get.omo.dev/install.sh | OMO_INSTALL_DIR="$HOME/bin" bash`.
-
-## Update
-
-Run the install command again. It replaces the binary when the channel has a newer version and does nothing otherwise.
-
-## Uninstall
-
-macOS, Linux and WSL:
-
-```bash
-rm ~/.local/bin/omo
-rm -rf ~/.omo/binary-runtime ~/.omo/install.json
-```
-
-Then delete the `# >>> omo installer >>>` block from the shell file listed in [Fix your PATH](#fix-your-path).
-
-Windows PowerShell:
-
-```powershell
-Remove-Item "$HOME\.local\bin\omo.exe"
-Remove-Item -Recurse "$HOME\.omo\binary-runtime", "$HOME\.omo\install.json"
-```
-
-Then remove `%USERPROFILE%\.local\bin` from your User `PATH` if nothing else lives there.
-
-`~/.omo` also holds your settings, sessions and memory. Delete the whole folder only if you want those gone too.
-
-## Behind a proxy or offline
-
-The installer needs HTTPS access to `get.omo.dev`. If that fails, it falls back to `registry.npmjs.org` (to resolve the channel) and `github.com` (for the files). On macOS, Linux and WSL it downloads with `curl` (or `wget`), which honor the `https_proxy` / `HTTPS_PROXY` environment variables. Windows PowerShell uses the system proxy settings.
-
-The binary is self-contained. On first run it unpacks its runtime into `~/.omo/binary-runtime/<version>/` without downloading anything, so it runs on a machine with no internet access. To install on such a machine, download the asset for your platform and `SHA256SUMS` from [GitHub Releases](https://github.com/code-yeongyu/oh-my-openagent/releases) on a connected machine, verify it, and copy it to `~/.local/bin/omo`. The asset names and the manual steps are in the [compiled binary guide](https://github.com/code-yeongyu/oh-my-openagent/blob/dev/docs/guide/binary-install.md). Teams with an internal mirror can point `OMO_INSTALL_BASE_URL` at a server that copies the `get.omo.dev` paths (`/channels/<channel>`, `/v/<version>/<asset>`).
-
-## Install with npm or Bun instead
-
-The same OmO is published to npm as `omo-ai`:
-
-```bash
-bun add -g omo-ai
-# or
-npm i -g omo-ai
-```
-
-A package-manager install updates with `omo update` and uninstalls with `bun remove -g omo-ai` (or `npm uninstall -g omo-ai`). The unrelated `omo` package on npm belongs to someone else.
-
-Looking for the OpenCode or Codex plugin editions instead? See [Installation](installation.md).
+- [Installation](./installation.md) — the full install page, including uninstall and
+  troubleshooting.
+- [Overview](./overview.md) — what the plugin adds to a native session.
+- [Orchestration](./orchestration.md) — the goal, the plan and the boulder bridge.

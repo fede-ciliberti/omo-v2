@@ -12,7 +12,7 @@ tracked as a pinned git submodule under `packages/shared-skills/upstreams/<name>
 build materializes the referenced files path-mapped into this skill's `references/` tree,
 when packaging the published artifact. The file bodies are copied verbatim, except
 materialized `SKILL.md` frontmatter may normalize an unquoted single-line `description:`
-scalar into a JSON-quoted YAML string so Codex/OpenCode frontmatter parsing remains
+scalar into a JSON-quoted YAML string so OpenCode frontmatter parsing remains
 deterministic; the description text itself is unchanged. The `Pinned upstream commit` line
 in each section below records the exact submodule commit that the materialization reads.
 
@@ -63,7 +63,7 @@ directory name, e.g. `linear.app` -> `linear-app`).
 
 The taste-skill files and image-generation skills under `frontend/references/design/`
 (`taste-skill.md`, `gpt-tasteskill.md`, `minimalist-skill.md`, `brutalist-skill.md`,
-`soft-skill.md`, `redesign-skill.md`, `image-to-code-skill.md`, `output-skill.md`,
+`soft-skill.md`, `redesign-skill.md`, `output-skill.md`,
 `stitch-skill.md`, `imagegen-frontend-web.md`, `imagegen-frontend-mobile.md`,
 `imagegen-brandkit.md`) are path-mapped copies of the per-skill `SKILL.md` files from the
 taste-skill project (each `skills/<name>/SKILL.md` is renamed to

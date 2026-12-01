@@ -36,7 +36,7 @@ check a flag with `opencode <cmd> --help`.
   against it needs `OPENCODE_PASSWORD`. Read it at runtime, never echo it, and
   redact the line in any captured artifact.
 - The repo pins Bun 1.4.0 and the build gate needs it: host Bun 1.3.2 does not
-  emit `--metafile=<path>`, so `bun run build` fails on the senpi-plugin node for
+  emit `--metafile=<path>`, so `bun run build` fails on one bundled node for
   an unrelated reason. Run the gate with the pinned binary and say which one ran.
 
 ## Setup

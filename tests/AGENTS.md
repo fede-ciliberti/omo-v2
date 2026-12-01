@@ -8,11 +8,6 @@ Cross-package invariants and integration fixtures that do not belong to one pack
 
 ```
 tests/
-├── omo-config-category-drift.test.ts  # Config/category contract stays synchronized
-├── omo-schema-freshness.test.ts       # Generated omo.schema.json matches source
-├── reasoning-vocabulary-parity.test.ts  # model-core vs omo-config-core reasoning levels + normalization agree
-├── ulw-loop-define-goal-reference.test.ts  # ulw-loop skills (omo-senpi + omo-codex editions) ship define-goal.md beside full-workflow.md
-├── ulw-plan-review-convergence-contract.test.ts  # bounded review-convergence contract JSON present in every edition's full-workflow.md (issue #6128)
 └── hashline/                          # Standalone headless Hashline exercise package
     ├── package.json
     ├── bun.lock
@@ -25,8 +20,7 @@ tests/
 
 | Surface | Command | Purpose |
 |---------|---------|---------|
-| Root invariants | `bun test tests/*.test.ts` | Fast cross-package contract checks (direct children only; the glob deliberately misses `hashline/`) |
-| Full root suite | `bun test` | Includes these tests through root `bunfig.toml` |
+| Full root suite | `bun test` | Includes co-located package tests through root `bunfig.toml` |
 | Hashline fixture | Run from a disposable full-repository copy inside a filesystem-isolated VM/container | Exercises edit operations and multi-model behavior through adapter-internal imports; makes live network/model calls, and may write model-selected paths relative to cwd |
 
 ## CONVENTIONS

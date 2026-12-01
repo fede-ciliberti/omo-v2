@@ -1318,7 +1318,7 @@ describe("dispatchInternalPrompt shared gate behavior", () => {
       source: "team-live-delivery",
       settleMs: 0,
     })
-    releasePromptAsyncReservation("ses_release_scope", "ralph-loop:activity")
+    releasePromptAsyncReservation("ses_release_scope", "internal-continuation:activity")
     const second = await dispatchInternalPrompt({
       mode: "async",
       client,
@@ -1327,7 +1327,7 @@ describe("dispatchInternalPrompt shared gate behavior", () => {
         path: { id: "ses_release_scope" },
         body: { parts: [{ type: "text", text: "continue" }] },
       },
-      source: "todo-continuation-enforcer",
+      source: "continuation-enforcer",
       settleMs: 0,
       postDispatchHoldMs: 0,
     })
