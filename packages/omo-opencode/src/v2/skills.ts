@@ -29,18 +29,20 @@ import { resolveContentDirs } from "./content-root"
  * The plugin also ships the cross-harness bundle in `@oh-my-opencode/shared-skills`
  * (`packages/shared-skills/skills` in dev, `dist/skills` once packaged). V2 does
  * not scan that tree either, so every `SKILL.md` under `sharedSkillsRootPath()`
- * is registered through the same transform. Precedence is decided by scan order
- * plus id dedupe: the native catalog (`editor.list()`), then
- * `~/.config/opencode/skills`, and only then the packaged bundle, so a project or
- * user skill is never clobbered by the packaged copy of the same id.
+ * is registered through the same transform.
  *
  * [OMC] v2 packaged project-content registration (task 36).
  *
  * The canonical project skills live in `.agents/skills` and are copied to
  * `dist/content/skills` at build time (`script/build-content.ts`), so an
  * installed plugin exposes them without the consumer having a project `.agents`
- * tree. The dev project `.agents/skills` still wins over the packaged copy, and
- * both come after the user tree and the native catalog in the scan order.
+ * tree.
+ *
+ * Scan order is the documented precedence, highest first: native catalog
+ * (`editor.list()`) → `~/.config/opencode/skills` → project `.agents/skills` →
+ * packaged `content/skills` → the shared bundle. The id dedupe inside the
+ * transform callback makes the first copy win, so a project, packaged or user
+ * skill is never clobbered by the shared copy of the same id.
  */
 
 // ---------------------------------------------------------------------------
@@ -239,10 +241,11 @@ export function scanSkillDirectory(dir: string): { readonly infos: SkillInfo[]; 
 
 export type RegisterSkillsOptions = {
   /**
-   * Directories to scan for skills. Defaults to the OCS production location
-   * `~/.config/opencode/skills` followed by the packaged shared-skills bundle
-   * (`sharedSkillsRootPath()`). When provided, this list REPLACES the defaults —
-   * the shared root is added automatically only for the default list.
+   * Directories to scan for skills, highest precedence first. Defaults to the
+   * OCS production location `~/.config/opencode/skills`; the project, packaged
+   * and shared trees are appended automatically. When provided, this list
+   * REPLACES the defaults — the shared bundle is appended only for the
+   * default list.
    */
   readonly skillDirs?: readonly string[]
   readonly homeDir?: string
@@ -259,12 +262,13 @@ export type RegisterSkillsOptions = {
 }
 
 /**
- * Directories scanned when `options.skillDirs` is not given, in precedence
- * order: the user tree first, then the packaged shared bundle, so a user skill
- * with the same id wins over the packaged copy.
+ * Directories scanned first when `options.skillDirs` is not given: the user
+ * tree `~/.config/opencode/skills`. The project `.agents/skills` tree, the
+ * packaged `content/skills` copy and the shared bundle follow it, in that
+ * order, so a project or user skill wins over the shared copy of the same id.
  */
 export function defaultSkillDirs(homeDir: string = homedir()): string[] {
-  return [join(homeDir, ".config", "opencode", "skills"), sharedSkillsRootPath()]
+  return [join(homeDir, ".config", "opencode", "skills")]
 }
 
 /**
@@ -284,7 +288,12 @@ export async function registerSkills(
   options: RegisterSkillsOptions = {},
 ): Promise<() => Promise<void>> {
   const home = options.homeDir ?? homedir()
-  const dirs = [...(options.skillDirs ?? defaultSkillDirs(home)), ...contentSkillDirs(options, ctx)]
+  const explicitDirs = options.skillDirs
+
+  // Documented precedence, highest first: user tree → project `.agents` →
+  // packaged `content/` → shared bundle.
+  const dirs = [...(explicitDirs ?? defaultSkillDirs(home)), ...contentSkillDirs(options, ctx)]
+  if (explicitDirs === undefined) dirs.push(sharedSkillsRootPath())
 
   // Scan each directory once, in precedence order. Later directories never
   // shadow an earlier one: the first copy of an id wins.
@@ -296,7 +305,7 @@ export async function registerSkills(
   // decision has to be taken inside the callback against that build's
   // `editor.list()`. A set carried across builds would let the first build
   // consume the ids and every later build silently drop them.
-  await ctx.skill.transform((editor) => {
+  const registration = await ctx.skill.transform((editor) => {
     const existing = new Set(editor.list().map((skill) => skill.id))
     for (const info of infos) {
       if (existing.has(info.id)) continue
@@ -305,5 +314,7 @@ export async function registerSkills(
     }
   })
 
-  return async () => {}
+  return async () => {
+    await registration.dispose()
+  }
 }

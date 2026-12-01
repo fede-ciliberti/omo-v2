@@ -5,12 +5,9 @@ import type { Plugin } from "@opencode/plugin"
 /**
  * [OMC] v2 MCP injection port (task 14a).
  *
- * Ports the V1 builtin MCP injection (`src/mcp/index.ts`
- * `createBuiltinMcps`) + `applyMcpConfig` merge to the V2 plugin contract:
- *
- *   V1 `config.mcp` object (name → `{type, url|command, enabled, …}`) built
- *   programmatically by the plugin → V2 `ctx.mcp.transform(editor =>
- *   editor.set(name, ServerConfig))`.
+ * Registers the builtin MCP set over the V2 plugin contract: a `ServerConfig`
+ * map (name → `{type, url|command, enabled, …}`) is applied through
+ * `ctx.mcp.transform(editor => editor.set(name, ServerConfig))`.
  *
  * Config-shape migration (V1 → V2, verified against the installed 2.1.3
  * `@opencode/schema` — `dist/mcp.d.ts`):
@@ -19,12 +16,12 @@ import type { Plugin } from "@opencode/plugin"
  *   - remote: `url`, `headers`, `oauth`  →  same (all optional except `url`)
  *   - local:  `command: string[]`, `cwd`, `environment`  →  same
  *
- * The V1 inventory injected here is the *builtin* set: `websearch` (exa /
+ * The inventory injected here is the *builtin* set: `websearch` (exa /
  * tavily), `context7`, `grep_app`, `lsp`. User-config MCP servers (the 15
  * servers in `opencode.json`, e.g. jina-reader/linkup/you/tinyfish) are NOT
  * re-injected — V2 already auto-normalizes the `mcp` map into `mcp.servers`
- * in-memory (see docs/v2-config-normalization.md), so parity only requires the
- * builtin set to be injected programmatically.
+ * in-memory, so parity only requires the builtin set to be injected
+ * programmatically.
  */
 
 // ---------------------------------------------------------------------------
@@ -33,12 +30,14 @@ import type { Plugin } from "@opencode/plugin"
 
 type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 type MCPEditor = Parameters<Parameters<PluginContext["mcp"]["transform"]>[0]>[0]
+/** The `ctx.mcp.transform` handle; its `dispose()` unregisters the transform. */
+type McpRegistration = Awaited<ReturnType<PluginContext["mcp"]["transform"]>>
 
 /** V2 `Mcp.ServerConfig` — the accepted shape of `editor.set(name, config)`. */
 export type V2ServerConfig = Parameters<MCPEditor["set"]>[1]
 
 // ---------------------------------------------------------------------------
-// V1 config shapes (parity with src/mcp/*.ts)
+// Config shapes (V1-style `enabled` flag, converted on the way out)
 // ---------------------------------------------------------------------------
 
 export type V1RemoteMcpConfig = {
@@ -89,7 +88,7 @@ export function toV2ServerConfig(v1: V1McpConfig): V2ServerConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Builtin factories (parity with src/mcp/context7.ts, websearch.ts, grep-app.ts)
+// Builtin factories (context7, websearch, grep_app)
 // ---------------------------------------------------------------------------
 
 const CONTEXT7_URL = "https://mcp.context7.com/mcp"
@@ -187,12 +186,11 @@ function resolveLspCliFromDisk(startDir: string): string | null {
 }
 
 /**
- * LSP builtin (parity with src/mcp/lsp.ts `createLspMcpConfig`). The server is
- * the vendored `lsp-tools-mcp` stdio entry spawned DIRECTLY (no daemon
- * indirection, no extra argument). Resolution is disk-only: the workspace or
- * published layout under some ancestor of `startDir`. When the entry does not
- * resolve, the server stays disabled with an inert `node -e process.exit(1)`
- * command so the host never spawns a broken server.
+ * LSP builtin. The server is the vendored `lsp-tools-mcp` stdio entry spawned
+ * DIRECTLY (no daemon indirection, no extra argument). Resolution is disk-only:
+ * the workspace or published layout under some ancestor of `startDir`. When the
+ * entry does not resolve, the server stays disabled with an inert
+ * `node -e process.exit(1)` command so the host never spawns a broken server.
  */
 export function createLspServerConfig(
   env: Record<string, string | undefined> = process.env,
@@ -208,7 +206,7 @@ export function createLspServerConfig(
 }
 
 // ---------------------------------------------------------------------------
-// Builtin factory (parity with src/mcp/index.ts createBuiltinMcps)
+// Builtin factory
 // ---------------------------------------------------------------------------
 
 export type BuiltinMcpOptions = {
@@ -257,10 +255,17 @@ export async function registerMcp(
   const builtins = createBuiltinMcps(options)
   const servers: Record<string, V1McpConfig> = { ...builtins, ...(options.extraServers ?? {}) }
 
+  // One transform per server; every handle is kept so the cleanup unregisters
+  // all of them instead of dropping the registrations.
+  const registrations: McpRegistration[] = []
   for (const [name, v1] of Object.entries(servers)) {
     const v2 = toV2ServerConfig(v1)
-    await ctx.mcp.transform((editor) => editor.set(name, v2))
+    registrations.push(await ctx.mcp.transform((editor) => editor.set(name, v2)))
   }
 
-  return async () => {}
+  return async () => {
+    for (const registration of registrations) {
+      await registration.dispose()
+    }
+  }
 }

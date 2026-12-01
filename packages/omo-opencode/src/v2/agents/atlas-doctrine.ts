@@ -6,7 +6,8 @@
  * exposes (`subagent` with `sessionID`, host `read`/`write`/`edit`/`shell`/`todowrite`,
  * native `grep`/`glob`, `skill`, conditional `lsp` MCP diagnostics).
  *
- * Sources this module is transcribed from (`packages/prompts-core/prompts/atlas/default.md`):
+ * Sources this module is transcribed from (the V1 Atlas `default` prompt body,
+ * removed with the V1 line):
  *   - <identity> 1-8                        (conductor framing)
  *   - <mission> 10-14                       (plan completion, final wave)
  *   - <Anti_Duplication> 16-60              (delegate once, collect once)

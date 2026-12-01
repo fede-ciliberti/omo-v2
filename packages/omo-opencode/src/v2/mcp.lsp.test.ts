@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { createLspServerConfig } from "./mcp"
+import { createLspServerConfig, registerMcp } from "./mcp"
 
 const REPO_ROOT = resolve(import.meta.dir, "..", "..", "..", "..")
 const LSP_CLI_RELATIVE = join("dist", "cli.js")
@@ -57,5 +57,36 @@ describe("createLspServerConfig", () => {
     } finally {
       rmSync(emptyDir, { recursive: true, force: true })
     }
+  })
+})
+
+describe("registerMcp", () => {
+  it("disposes every transform registration when the cleanup runs", async () => {
+    // given a context whose transform handles report their own name
+    const registered: string[] = []
+    const disposed: string[] = []
+    const ctx = {
+      mcp: {
+        transform: async (callback: (editor: { set: (name: string) => void }) => void) => {
+          let name = ""
+          callback({ set: (serverName) => (name = serverName) })
+          registered.push(name)
+          return {
+            dispose: async () => {
+              disposed.push(name)
+            },
+          }
+        },
+      },
+    }
+
+    // when the register handle is released
+    const cleanup = await registerMcp(ctx as never, { disabledMcps: ["lsp", "websearch"] })
+    expect(registered).toEqual(["context7", "grep_app"])
+    expect(disposed).toHaveLength(0)
+    await cleanup()
+
+    // then every registration is disposed, in registration order
+    expect(disposed).toEqual(["context7", "grep_app"])
   })
 })

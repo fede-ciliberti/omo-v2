@@ -2,12 +2,10 @@
  * Model-family routing for the agent doctrines (plan v2-sisyphus-orchestration-port,
  * todo 6; the `gemini` family was added by plan v2-atlas-orchestration-port, todo 3).
  *
- * The precedence chain is transcribed line for line from V1 so the two lines never
- * disagree about which overlay a model gets. V1 sources:
- *   - agents/sisyphus-agent-factory.ts:62-74      (resolveSisyphusPromptFamily)
- *   - packages/model-core/src/model-family-detectors.ts:1-3,11-94 (predicates + normalisation)
- *   - packages/model-core/src/provider-model-id-transform.ts:58-61 (kimi-for-coding alias)
- *   - agents/types.ts:131-145                     (GPT native / 5.5 / 5.6 predicates)
+ * The precedence chain follows the V1 router so the two lines never disagree
+ * about which overlay a model gets. Surviving sources:
+ *   - `packages/model-core/src/model-family-detectors.ts`  predicates + normalisation
+ *   - `packages/model-core/src/provider-model-id-transform.ts`  kimi-for-coding alias
  *
  * This module is deliberately self-contained: the V2 plugin does not import
  * `@oh-my-opencode/model-core` at runtime.
@@ -49,8 +47,8 @@ export const FAMILY_IDS = [
  * Known discrepancy, recorded rather than hidden: V1's own router would reach
  * `kimi-k2-6` for this literal id, because none of `isKimiK3Model`'s predicates
  * match it and `isKimiK2Model` accepts any name containing "kimi"
- * (`omo-v1/dev:packages/model-core/src/model-family-detectors.ts:79-84,65-70`).
- * `provider-model-id-transform.ts:58-61` is the opposite direction: under the
+ * (`packages/model-core/src/model-family-detectors.ts`).
+ * `provider-model-id-transform.ts` is the opposite direction: under the
  * `kimi-coding` / `kimi-for-coding` providers it rewrites the model string
  * `kimi-k3` to `k3`, which does not establish a k3 family for this id.
  * The alias is kept because the approved plan names it; changing it is a
@@ -99,14 +97,13 @@ function isGptNative(name: string): boolean {
 }
 
 /**
- * Gemini family. V1's Atlas variant table checks Gemini BEFORE any Kimi
- * variant (`packages/prompts-core/src/atlas-prompts.ts:11-26`; the same order
- * documented in `omo-v1/dev:packages/omo-opencode/src/agents/atlas/agent.ts:1-15`),
- * so this branch is placed first among the family branches. The predicate is
- * narrow - a `gemini` substring on the normalised last segment - so no provider
- * model id in use today matches it together with a kimi, gpt, claude or glm id;
- * a synthetic id containing both tokens would resolve to gemini, which is why
- * the branch sits first.
+ * Gemini family. V1's Atlas variant table checked Gemini BEFORE any Kimi
+ * variant (the V1 Atlas agent sources, removed with the V1 line; see git
+ * history), so this branch is placed first among the family branches. The
+ * predicate is narrow - a `gemini` substring on the normalised last segment -
+ * so no provider model id in use today matches it together with a kimi, gpt,
+ * claude or glm id; a synthetic id containing both tokens would resolve to
+ * gemini, which is why the branch sits first.
  */
 function isGemini(name: string): boolean {
   return name.includes("gemini")

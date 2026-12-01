@@ -7,10 +7,13 @@ import { registerSkills } from "./skills"
 /**
  * [OMC] v2 entry point — native-first registration.
  *
- * The plugin composes exactly three registers over the native OpenCode v2
- * extension points: agents (`agent.transform`), skills (`skill` catalog) and
- * MCP servers. Everything else — TUI, tools, orchestration, continuation —
- * belongs to the native harness, so no additional wiring is composed here.
+ * The plugin composes exactly four registers over the native OpenCode v2
+ * extension points: agents (`agent.transform` + the doctrine `session.hook`),
+ * skills (`skill.transform`), MCP servers (`mcp.transform`) and commands
+ * (`command.transform` + the turn-completion subscription that drives the
+ * boulder completion transition). Tools, orchestration and the goal loop belong
+ * to the native harness, so no additional wiring is composed here; the command
+ * bridge is the only continuation logic this plugin owns.
  *
  * Each register is isolated: one failing to register must not take down the
  * rest of the plugin. Cleanup functions are composed and invoked in reverse

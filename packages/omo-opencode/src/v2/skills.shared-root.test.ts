@@ -18,6 +18,7 @@ type SkillEditorLike = {
 function createSkillContext(seedIds: readonly string[] = []) {
   const added: AddedSkill[] = []
   const current: Array<{ id: string }> = seedIds.map((id) => ({ id }))
+  const disposals: string[] = []
 
   const ctx = {
     skill: {
@@ -29,12 +30,16 @@ function createSkillContext(seedIds: readonly string[] = []) {
             current.push({ id: String(info.id) })
           },
         })
-        return { dispose: async () => {} }
+        return {
+          dispose: async () => {
+            disposals.push("skill-transform")
+          },
+        }
       },
     },
   }
 
-  return { ctx: ctx as unknown as PluginContext, added }
+  return { ctx: ctx as unknown as PluginContext, added, disposals }
 }
 
 /**
@@ -113,14 +118,40 @@ describe("shared skills root", () => {
     expect(scanned.filter((skill) => skill.id === "ulw-plan")).toHaveLength(1)
   })
 
-  it("keeps the user tree ahead of the packaged bundle in the default scan order", () => {
+  it("defaults to the user tree, which is scanned ahead of every other source", () => {
     // when the default directories are derived for a home
     const dirs = defaultSkillDirs(join("/home", "tester"))
 
-    // then the user tree is scanned first and the shared bundle second
-    expect(dirs).toHaveLength(2)
+    // then the user tree is the only default and it comes first
+    expect(dirs).toHaveLength(1)
     expect(resolve(dirs[0])).toBe(resolve(join("/home", "tester", ".config", "opencode", "skills")))
-    expect(resolve(dirs[1])).toBe(resolve(sharedSkillsRootPath()))
+  })
+
+  it("scans user, project, packaged content and the shared bundle in that order", async () => {
+    // given a project tree that overrides a shared skill id
+    const home = makeTempHome()
+    const project = makeTempHome()
+    const projectSkillDir = join(project, ".agents", "skills", "ulw-plan")
+    mkdirSync(projectSkillDir, { recursive: true })
+    writeFileSync(
+      join(projectSkillDir, "SKILL.md"),
+      ["---", "name: ulw-plan", "description: Project copy.", "---", "", "# ulw-plan"].join("\n"),
+    )
+    const { ctx, added } = createSkillContext()
+
+    // when the defaults are registered for that home and project
+    await registerSkills(ctx, { homeDir: home, projectDirectory: project })
+
+    // then the project copy is the only ulw-plan registered ...
+    const planEntries = added.filter((skill) => skill.id === "ulw-plan")
+    expect(planEntries).toHaveLength(1)
+    expect(resolve(planEntries[0].path)).toBe(resolve(projectSkillDir))
+    // ... it is added before the shared bundle ...
+    expect(added.findIndex((skill) => skill.id === "ulw-plan")).toBeLessThan(
+      added.findIndex((skill) => skill.id === "ast-grep"),
+    )
+    // ... and the shared skills that do not collide still land after it
+    expect(added.some((skill) => skill.id === "ast-grep")).toBe(true)
   })
 
   it("does not re-add a skill already present in the native catalog", async () => {
@@ -164,6 +195,21 @@ describe("shared skills root", () => {
 
     // then no packaged shared skill is registered
     expect(added).toHaveLength(0)
+  })
+
+  it("disposes the skill transform when the cleanup runs", async () => {
+    // given a registered user tree
+    const home = makeTempHome()
+    writeUserSkill(home, "demo", "Demo skill.")
+    const { ctx, disposals } = createSkillContext()
+
+    // when the register handle is released
+    const cleanup = await registerSkills(ctx, { skillDirs: [join(home, ".config", "opencode", "skills")] })
+    expect(disposals).toHaveLength(0)
+    await cleanup()
+
+    // then the transform registration is disposed
+    expect(disposals).toEqual(["skill-transform"])
   })
 
   it("registers into every catalog build, not only the first one", async () => {
