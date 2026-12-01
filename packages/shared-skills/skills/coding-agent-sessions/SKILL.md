@@ -1,11 +1,11 @@
 ---
 name: coding-agent-sessions
-description: "Finds, reads, and reconstructs coding-agent sessions across Codex, Claude, OpenCode, OMO/Senpi, and other local agent logs. Use when asked to find or search past sessions, transcripts, or subagent runs, or to recover what an earlier session did."
+description: "Finds, reads, and reconstructs OpenCode sessions and other local coding-agent logs. Use when asked to find or search past sessions, transcripts, or subagent runs, or to recover what an earlier session did."
 ---
 
 # Coding Agent Sessions
 
-Find local coding-agent sessions across agent products before answering from memory. Prefer the bundled finder for broad cross-platform search, then read the selected session or raw file when you need exact evidence.
+Find local OpenCode sessions before answering from memory. Prefer the bundled finder for broad local search, then read the selected session or raw file when you need exact evidence.
 
 ## PHASE 0 - PLATFORM ROUTER
 
@@ -13,13 +13,10 @@ Find local coding-agent sessions across agent products before answering from mem
 
    | Platform | Read |
    |---|---|
-   | Codex / OpenAI Codex CLI | `references/codex.md` |
-   | Claude Code / Claude Desktop histories | `references/claude.md` |
-   | OMO / Senpi / pi coding-agent logs | `references/senpi.md` |
-   | oh-my-pi (`omp`, `~/.omp`) and gajae-code (`gjc`, `~/.gjc`) logs | `references/senpi.md` |
    | OpenCode / oh-my-openagent (formerly oh-my-opencode) storage | `references/opencode.md` |
+   | Claude Code / Claude Desktop histories | `references/claude.md` |
    | OpenClaw, Droid, Amp, Gemini, Kimi, Qwen, Codebuff, Roo/Kilo/Cline, Kodu, Cursor CLI, Aider, Kiro, Goose, Hermes, Crush, Zed, Aside | `references/all-platforms.md` |
-   | Unknown / "any session" / cross-agent search | `references/all-platforms.md` |
+   | Unknown / "any session" / broad local search | `references/all-platforms.md` |
 
 2. **Run the broad finder first unless the user gave an exact file path. For fuzzy recall, expand the query first.**
 
@@ -27,9 +24,8 @@ When the user remembers a task vaguely ("that OpenCode bug", "the dashboard PR",
 
 ```bash
 python3 scripts/find-agent-sessions.py list --limit 20
-python3 scripts/find-agent-sessions.py find "commit" --from 7d --platform senpi --platform opencode
+python3 scripts/find-agent-sessions.py find "commit" --from 7d --platform opencode --platform claude
 python3 scripts/find-agent-sessions.py find "proxy" --platform openclaw --platform droid --platform amp
-python3 scripts/find-agent-sessions.py find "refactor" --platform oh-my-pi --platform gajae-code
 python3 scripts/find-agent-sessions.py find --query "deploy" --query "token usage" --workers 64
 python3 scripts/find-agent-sessions.py find --query "opencode bug" --query "fix opencode" --query "OpenCode parent session" --include-subagents --workers 64
 python3 scripts/find-agent-sessions.py read <session-id>
@@ -51,7 +47,7 @@ The finder prints JSON for stdout and `jq`. Every result includes:
 
 | Field | Meaning |
 |---|---|
-| `platform` | Registered platform key such as `codex`, `claude`, `senpi`, `oh-my-pi`, `gajae-code`, `opencode`, `openclaw`, `droid`, `amp`, `kodu`, `cursor-cli`, `aider`, `roo-code`, `kilo-code`, `kilo-cli`, `kiro`, or `aside` |
+| `platform` | Registered platform key such as `opencode`, `claude`, `openclaw`, `droid`, `amp`, `kodu`, `cursor-cli`, `aider`, `roo-code`, `kilo-code`, `kilo-cli`, `kiro`, or `aside` |
 | `id` | Session ID or stable file-derived ID |
 | `path` | Raw transcript/index file |
 | `cwd` | Working directory when recoverable |
@@ -61,7 +57,7 @@ The finder prints JSON for stdout and `jq`. Every result includes:
 | `last_user_message` | Last user prompt preview when recoverable |
 | `usage` | Token/cost clues when present in the platform log |
 | `parent_id` | Parent session/thread ID when this is a subagent or child session, else `null` |
-| `agent` | Subagent label (Claude `agentType`, Codex `nickname (role)`, OpenCode agent name) |
+| `agent` | Subagent label (Claude `agentType`, OpenCode agent name) |
 | `subagent_count` | Number of child sessions spawned by this session |
 | `detail_hint` | Ready-to-run `read` command for detailed inspection |
 | `match_reasons` | Search-only array explaining which field/content matched each query |
@@ -97,30 +93,14 @@ Usage-only sources such as Copilot OTEL, Mux, Antigravity tokscale cache rows, S
 | Platform | Where children live | Linkage |
 |---|---|---|
 | Claude Code | `projects/<proj>/<session-id>/subagents/agent-*.jsonl` (Task tool) and `.../subagents/workflows/wf_*/agent-*.jsonl` (Workflow) | Directory name = parent session ID; `agent-*.meta.json` holds `agentType` + task description |
-| Codex | Regular threads in `state_*.sqlite` + own rollout JSONL | `thread_spawn_edges` table and `threads.source` / rollout `session_meta.payload.source.subagent.thread_spawn` |
 | OpenCode | Regular sessions in `opencode.db` / `storage/session/` | `session.parent_id` column / `parentID` field; `agent` column names the subagent |
 
 When the user asks whether some specific work was ever done, search with `--include-subagents` — delegated work often lives only in child transcripts, not in the main session. Workflow `journal.jsonl` files are orchestration logs, not sessions.
-
-## Codex Notes
-
-For Codex sessions, use the same broad finder. It reads `state_*.sqlite`, rollout JSONL, and archived rollout files:
-
-```bash
-python3 scripts/find-agent-sessions.py list --platform codex --from 7d
-python3 scripts/find-agent-sessions.py find "deploy" --platform codex
-python3 scripts/find-agent-sessions.py read <session-id> --platform codex
-```
-
-Use `references/codex.md` for Codex storage details.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Missing Codex sessions | Set `CODEX_HOME` or pass `--root /path/to/.codex`. |
-| Missing oh-my-pi / gajae-code sessions | Those stores live in `~/.omp/agent/sessions` and `~/.gjc/agent/sessions`. For a custom `PI_CONFIG_DIR` / `PI_CODING_AGENT_DIR`, pass that agent dir with `--root`. |
-| Missing OMO / Senpi sessions | The `senpi` platform searches `~/.omo/agent/sessions`, `~/.senpi/agent/sessions`, and `~/.pi/agent/sessions` (plus matching profile roots). Pass a nonstandard agent directory with `--root`. |
 | Missing OpenCode sessions | Pass the data dir that contains `messages/` and `parts/`, often `~/.opencode` or `~/.local/share/opencode`. |
 | Missing Claude sessions | Search `~/.claude/projects`, `~/.claude/transcripts`, and `~/.claude/pre-compact-session-histories`; use `--root` for nonstandard config dirs. |
 | Missing Aside sessions | The Aside browser agent stores per-user data under `~/.aside/u/<n>/` (`sessions/<date>_<id>/messages.jsonl` transcripts + a `state.db` index; `agents/*/sessions/` is just a hardlink mirror). Pass `--root` for a nonstandard `.aside` dir or an exported user dir. |
@@ -130,4 +110,4 @@ Use `references/codex.md` for Codex storage details.
 
 ## Activation
 
-Use this skill for any request to find, read, or inspect a local coding-agent session, regardless of product name — including memory-recall questions ("what did I work on a few days ago", "did we already migrate X", "when did I fix Y"). If the user only says "that session where we did X", do not rely on one literal query: expand to multiple discriminative terms first, add `--include-subagents` when the work may have been delegated, then narrow by `--platform`, `cwd`, `model`, and time (`--from 7d` for "a few days ago"). Prefer the `detail_hint` from the chosen search result for the next read step. If the first query batch is still ambiguous, use explorer-style lanes by keyword, repo/cwd, platform/model, and time window before summarizing.
+Use this skill for any request to find, read, or inspect a local coding-agent session, OpenCode first and any other product second — including memory-recall questions ("what did I work on a few days ago", "did we already migrate X", "when did I fix Y"). If the user only says "that session where we did X", do not rely on one literal query: expand to multiple discriminative terms first, add `--include-subagents` when the work may have been delegated, then narrow by `--platform`, `cwd`, `model`, and time (`--from 7d` for "a few days ago"). Prefer the `detail_hint` from the chosen search result for the next read step. If the first query batch is still ambiguous, use explorer-style lanes by keyword, repo/cwd, platform/model, and time window before summarizing.

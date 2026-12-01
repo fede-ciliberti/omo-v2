@@ -512,13 +512,8 @@ const versionFailures = badVersions.map((version, index) => {
   };
 });
 
-const oldPrefix = "CODEX" + "_LSP_";
 const neutralPaths = daemon.daemonPaths({
-  CODEX_HOME: join(dirname(base), "ignored-codex-home"),
   PLUGIN_DATA: join(dirname(base), "ignored-plugin-data"),
-  [`${oldPrefix}DAEMON_DIR`]: join(dirname(base), "ignored-legacy-dir"),
-  [`${oldPrefix}DAEMON_CLI`]: join(dirname(base), "ignored-legacy-cli.js"),
-  [`${oldPrefix}DAEMON_VERSION`]: "999.999.999",
 });
 const neutralBase = resolve(process.env.HOME, ".omo", "lsp-daemon");
 
@@ -539,7 +534,7 @@ const assertions = {
   missingCliRejected: missingCli.reason === "cli_not_found",
   nonFileCliRejected: directoryCli.reason === "cli_not_file",
   malformedVersionsRejectedBeforeState: versionFailures.every((entry) => entry.error.code === "invalid_daemon_version" && entry.stateCreated === false),
-  oldNamesAndHarnessHomesIgnored: dirname(neutralPaths.dir) === neutralBase && neutralPaths.version === packagedVersion,
+  unrelatedEnvIgnored: dirname(neutralPaths.dir) === neutralBase && neutralPaths.version === packagedVersion,
 };
 if (!Object.values(assertions).every(Boolean)) {
   console.error(JSON.stringify({ assertions, singletonCli, singletonVersion, versionFailures, neutralPaths }, null, 2));
@@ -566,19 +561,17 @@ write_workspace_edit_fixture() {
   local metadata_path="$EVIDENCE_DIR/rename-fixture.json"
   local project_config_path="$project_dir/.opencode/lsp.json"
   local user_config_path="$XDG_CONFIG_HOME/opencode/lsp.json"
-  local codex_config_path="$HOME/.codex/lsp-client.json"
-  mkdir -p "$project_dir" "$(dirname "$project_config_path")" "$(dirname "$user_config_path")" "$(dirname "$codex_config_path")"
-  node --input-type=module - "$REPO_ROOT" "$project_dir" "$scenario_path" "$events_path" "$metadata_path" "$project_config_path" "$user_config_path" "$codex_config_path" <<'NODE'
+  mkdir -p "$project_dir" "$(dirname "$project_config_path")" "$(dirname "$user_config_path")"
+  node --input-type=module - "$REPO_ROOT" "$project_dir" "$scenario_path" "$events_path" "$metadata_path" "$project_config_path" "$user_config_path" <<'NODE'
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [repoRoot, projectDir, scenarioPath, eventsPath, metadataPath, projectConfigPath, userConfigPath, codexConfigPath] = process.argv.slice(2);
+const [repoRoot, projectDir, scenarioPath, eventsPath, metadataPath, projectConfigPath, userConfigPath] = process.argv.slice(2);
 const sourcePath = join(projectDir, "source.ts");
 const fixturePath = join(repoRoot, "packages/lsp-core/src/lsp/fixtures/workspace-edit-server.mjs");
 mkdirSync(dirname(projectConfigPath), { recursive: true });
 mkdirSync(dirname(userConfigPath), { recursive: true });
-mkdirSync(dirname(codexConfigPath), { recursive: true });
 writeFileSync(sourcePath, "const before = 1;\n", "utf8");
 writeFileSync(eventsPath, "", "utf8");
 const sourceUri = pathToFileURL(sourcePath).href;
@@ -626,7 +619,6 @@ const userConfig = {
 writeFileSync(scenarioPath, JSON.stringify(scenario, null, 2) + "\n");
 writeFileSync(projectConfigPath, `${JSON.stringify({ lsp: {} }, null, 2)}\n`);
 writeFileSync(userConfigPath, JSON.stringify(userConfig, null, 2) + "\n");
-writeFileSync(codexConfigPath, JSON.stringify(userConfig, null, 2) + "\n");
 writeFileSync(
   metadataPath,
   JSON.stringify(
@@ -637,7 +629,6 @@ writeFileSync(
       eventsPath,
       projectConfigPath,
       userConfigPath,
-      codexConfigPath,
     },
     null,
     2,
@@ -659,18 +650,16 @@ write_diagnostics_freshness_fixture() {
   local metadata_path="$EVIDENCE_DIR/diagnostics-freshness-fixture.json"
   local project_config_path="$project_dir/.opencode/lsp.json"
   local user_config_path="$XDG_CONFIG_HOME/opencode/lsp.json"
-  local codex_config_path="$HOME/.codex/lsp-client.json"
-  mkdir -p "$project_dir" "$(dirname "$project_config_path")" "$(dirname "$user_config_path")" "$(dirname "$codex_config_path")"
-  node --input-type=module - "$REPO_ROOT" "$project_dir" "$scenario_path" "$events_path" "$metadata_path" "$project_config_path" "$user_config_path" "$codex_config_path" <<'NODE'
+  mkdir -p "$project_dir" "$(dirname "$project_config_path")" "$(dirname "$user_config_path")"
+  node --input-type=module - "$REPO_ROOT" "$project_dir" "$scenario_path" "$events_path" "$metadata_path" "$project_config_path" "$user_config_path" <<'NODE'
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const [repoRoot, projectDir, scenarioPath, eventsPath, metadataPath, projectConfigPath, userConfigPath, codexConfigPath] = process.argv.slice(2);
+const [repoRoot, projectDir, scenarioPath, eventsPath, metadataPath, projectConfigPath, userConfigPath] = process.argv.slice(2);
 const sourcePath = join(projectDir, "source.ts");
 const fixturePath = join(repoRoot, "packages/lsp-core/src/lsp/fixtures/workspace-edit-server.mjs");
 mkdirSync(dirname(projectConfigPath), { recursive: true });
 mkdirSync(dirname(userConfigPath), { recursive: true });
-mkdirSync(dirname(codexConfigPath), { recursive: true });
 writeFileSync(sourcePath, "const before = 1;\n", "utf8");
 writeFileSync(eventsPath, "", "utf8");
 const scenario = {
@@ -717,7 +706,6 @@ const userConfig = {
 writeFileSync(scenarioPath, JSON.stringify(scenario, null, 2) + "\n");
 writeFileSync(projectConfigPath, `${JSON.stringify({ lsp: {} }, null, 2)}\n`);
 writeFileSync(userConfigPath, JSON.stringify(userConfig, null, 2) + "\n");
-writeFileSync(codexConfigPath, JSON.stringify(userConfig, null, 2) + "\n");
 writeFileSync(
   metadataPath,
   JSON.stringify(
@@ -727,7 +715,6 @@ writeFileSync(
       eventsPath,
       projectConfigPath,
       userConfigPath,
-      codexConfigPath,
     },
     null,
     2,
@@ -861,17 +848,17 @@ function expectReject(name, value) {
 expectReject("malformed", null);
 expectReject("unknown", {
   cwd: projectDir,
-  projectConfigPaths: [join(projectDir, ".codex", "lsp-client.json")],
-  userConfigPath: join(homeDir, ".codex", "lsp-client.json"),
-  installDecisionsPath: join(homeDir, ".codex", "lsp-install-decisions.json"),
+  projectConfigPaths: [join(projectDir, ".opencode", "lsp.json")],
+  userConfigPath: join(homeDir, ".config", "opencode", "lsp.json"),
+  installDecisionsPath: join(homeDir, ".config", "opencode", "lsp-install-decisions.json"),
   capabilities: { installDecisionTool: true },
   env: {},
 });
 expectReject("outOfCwd", {
   cwd: projectDir,
   projectConfigPaths: [join(homeDir, "outside-lsp.json")],
-  userConfigPath: join(homeDir, ".codex", "lsp-client.json"),
-  installDecisionsPath: join(homeDir, ".codex", "lsp-install-decisions.json"),
+  userConfigPath: join(homeDir, ".config", "opencode", "lsp.json"),
+  installDecisionsPath: join(homeDir, ".config", "opencode", "lsp-install-decisions.json"),
   capabilities: { installDecisionTool: true },
 });
 lookupCount += 0;
@@ -897,13 +884,6 @@ const assertions = {
     && explicitTranslator.userConfigPath === join(homeDir, ".config", "opencode", "lsp.json")
     && explicitTranslator.installDecisionsPath === join(homeDir, ".config", "opencode", "lsp-install-decisions.json")
     && explicitTranslator.capabilities.installDecisionTool === true,
-  translatorDefaults: JSON.stringify(defaultTranslator.projectConfigPaths) === JSON.stringify([join(projectDir, ".codex", "lsp-client.json")])
-    && defaultTranslator.userConfigPath === join(homeDir, ".codex", "lsp-client.json")
-    && defaultTranslator.installDecisionsPath === join(homeDir, ".codex", "lsp-install-decisions.json"),
-  directAdapterNonUse: !("env" in directContext)
-    && JSON.stringify(directContext.projectConfigPaths) === JSON.stringify([join(projectDir, ".codex", "lsp-client.json")])
-    && directContext.userConfigPath === join(homeDir, ".codex", "lsp-client.json")
-    && directContext.installDecisionsPath === join(homeDir, ".codex", "lsp-install-decisions.json"),
   maxConcurrencyFour: maxActive === 4,
   orderedBlocks: JSON.stringify(first.blocks) === JSON.stringify([
     { filePath: "a.ts", diagnostics: "diagnostic for a.ts" },
@@ -925,7 +905,6 @@ const result = {
   assertions,
   openCodeMcpEnvironment: openCodeMcpConfig.environment,
   translator: { explicit: explicitTranslator, defaults: defaultTranslator },
-  directContext,
   postEdit: { calls, maxActive, first, cachedFirst, cachedSecond, cachedAfterReset, cacheCalls },
   rejectionResults,
 };
@@ -1882,7 +1861,6 @@ run_source_dist_reuse_probe() {
   local omo_lsp_config="$SANDBOX_ROOT/project/.omo/lsp.json"
   local omo_lsp_client_config="$SANDBOX_ROOT/project/.omo/lsp-client.json"
   local user_lsp_config="$XDG_CONFIG_HOME/opencode/lsp.json"
-  local codex_compat_config="$HOME/.codex/lsp-client.json"
 
   [ -f "$source_cli" ] || { fail "source LSP daemon CLI is missing: $source_cli"; return 1; }
   [ -f "$dist_cli" ] || { fail "dist LSP daemon CLI is missing: $dist_cli"; return 1; }
@@ -1896,12 +1874,11 @@ run_source_dist_reuse_probe() {
     printf 'created=no\nexisting=%s\n' "$SOURCE_PACKAGE_STAMP" >"$EVIDENCE_DIR/source-package-stamp.txt"
   fi
   mkdir -p "$(dirname "$opencode_lsp_config")" "$(dirname "$omo_lsp_config")" "$(dirname "$omo_lsp_client_config")" \
-    "$(dirname "$user_lsp_config")" "$(dirname "$codex_compat_config")"
+    "$(dirname "$user_lsp_config")"
   printf '{"lsp":{"typescript":{"command":["%s","--version"],"extensions":[".ts"]}}}\n' "$(command -v node)" >"$opencode_lsp_config"
   printf '{"lsp":{}}\n' >"$omo_lsp_config"
   printf '{"lsp":{}}\n' >"$omo_lsp_client_config"
   printf '{"lsp":{}}\n' >"$user_lsp_config"
-  cp "$opencode_lsp_config" "$codex_compat_config"
 
   OMO_LSP_DAEMON_CLI="$source_cli" OMO_LSP_DAEMON_VERSION="$EXPECTED_DAEMON_VERSION" \
     run_mcp_status_call "source-status" "$source_output" bun "$source_cli" mcp || {

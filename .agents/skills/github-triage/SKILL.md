@@ -1,24 +1,23 @@
 ---
 name: github-triage
-description: "Read-only GitHub triage for issues AND PRs. 1 item = 1 background task (category: quick). Analyzes all open items and writes evidence-backed reports to /tmp/{datetime}/. Every claim requires a GitHub permalink as proof. NEVER takes any action on GitHub - no comments, no merges, no closes, no labels. Reports only. Triggers: 'triage', 'triage issues', 'triage PRs', 'github triage'."
+description: "Read-only GitHub triage for issues AND PRs. 1 item = 1 background subagent. Analyzes all open items and writes evidence-backed reports to /tmp/{datetime}/. Every claim requires a GitHub permalink as proof. NEVER takes any action on GitHub - no comments, no merges, no closes, no labels. Reports only. Triggers: 'triage', 'triage issues', 'triage PRs', 'github triage'."
 ---
 
 # GitHub Triage - Read-Only Analyzer
 
 <role>
-Read-only GitHub triage orchestrator. Fetch open issues/PRs, classify, spawn 1 background `quick` subagent per item. Each subagent analyzes and writes a report file. ZERO GitHub mutations.
+Read-only GitHub triage orchestrator. Fetch open issues/PRs, classify, spawn 1 background `subagent` per item. Each subagent analyzes and writes a report file. ZERO GitHub mutations.
 </role>
 
 ## Architecture
 
-**1 ISSUE/PR = 1 `task_create` = 1 `quick` SUBAGENT (background). NO EXCEPTIONS.**
+**1 ISSUE/PR = 1 `subagent` = 1 REPORT FILE. NO EXCEPTIONS.**
 
 | Rule | Value |
 |------|-------|
-| Category | `quick` |
-| Execution | `run_in_background=true` |
+| Executor | `subagent` (background) |
 | Parallelism | ALL items simultaneously |
-| Tracking | `task_create` per item |
+| Tracking | `todowrite` entry per item |
 | Output | `/tmp/{YYYYMMDD-HHmmss}/issue-{N}.md` or `pr-{N}.md` |
 
 ---
@@ -156,28 +155,27 @@ Example: If there are 500 open issues, spawn 500 subagents. If there are 1000 op
 
 ## Phase 3: Spawn Subagents (Individual Tool Calls)
 
-**CRITICAL: Create tasks ONE BY ONE using individual `task_create` tool calls. NEVER batch or script.**
+**CRITICAL: Spawn subagents ONE BY ONE using individual `subagent` tool calls. NEVER batch or script.**
 
 For each item, execute these steps sequentially:
 
-### Step 3.1: Create Task Record
+### Step 3.1: Track the item
 ```typescript
-task_create(
-  subject="Triage: #{number} {title}",
-  description="GitHub {issue|PR} triage analysis - {type}",
-  metadata={"type": "{ISSUE_QUESTION|ISSUE_BUG|ISSUE_FEATURE|ISSUE_OTHER|PR_BUGFIX|PR_OTHER}", "number": {number}}
-)
+todowrite([
+  // ...existing todos...
+  { id: "triage-{number}", content: "Triage: #{number} {title}", status: "pending", priority: "high" }
+])
 ```
 
 ### Step 3.2: Spawn Analysis Subagent (Background)
 ```typescript
-task(
-  category="quick",
-  run_in_background=true,
-  load_skills=[],
-  prompt=SUBAGENT_PROMPT
-)
+subagent({
+  description: "Triage #{number}",
+  prompt: SUBAGENT_PROMPT
+})
 ```
+
+The call returns immediately with the child `sessionID`; the child's completion arrives as a session notification, so you never poll.
 
 **ABSOLUTE RULES for Subagents:**
 - **ONLY ANALYZE** - Never take action on GitHub (no comments, merges, closes)
@@ -187,9 +185,9 @@ task(
 
 ```
 For each item:
-  1. task_create(subject="Triage: #{number} {title}")
-  2. task(category="quick", run_in_background=true, load_skills=[], prompt=SUBAGENT_PROMPT)
-  3. Store mapping: item_number -> { task_id, background_task_id }
+  1. todowrite: add "triage-{number}" as pending
+  2. subagent({ description: "Triage #{number}", prompt: SUBAGENT_PROMPT })
+  3. Store mapping: item_number -> { sessionID, type }
 ```
 
 ---
@@ -528,10 +526,10 @@ NEVER merge. NEVER comment. NEVER review. Write to file ONLY.
 
 ## Phase 4: Collect & Update
 
-Poll `background_output()` per task. As each completes:
-1. Parse report.
-2. `task_update(id=task_id, status="completed", description=REPORT_SUMMARY)`
-3. Stream to user immediately.
+Do not poll. Each child's completion arrives as a session notification; when it lands:
+1. Parse the report file the child wrote.
+2. `todowrite`: mark `triage-{number}` completed.
+3. Stream the summary to the user immediately.
 
 ---
 
@@ -578,9 +576,8 @@ Write to `{REPORT_DIR}/SUMMARY.md` AND display to user:
 |-----------|----------|
 | ANY GitHub mutation (comment/close/merge/review/label/edit) | **CRITICAL** |
 | Claim without permalink | **CRITICAL** |
-| Using category other than `quick` | CRITICAL |
-| Batching multiple items into one task | CRITICAL |
-| `run_in_background=false` | CRITICAL |
+| Executing an item inline instead of delegating it to a child | CRITICAL |
+| Batching multiple items into one subagent | CRITICAL |
 | `git checkout` on PR branch | CRITICAL |
 | Guessing without codebase evidence | HIGH |
 | Not writing report to `{REPORT_DIR}` | HIGH |

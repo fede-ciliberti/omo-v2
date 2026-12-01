@@ -79,19 +79,16 @@ Use the `/get-unpublished-changes` output as the starting point — it already g
 
 ## Phase 2: Spawn All Agents
 
-Launch ALL agents in a single turn. Every agent uses `run_in_background=true`. No sequential launches.
+Launch ALL agents in a single turn. Every `subagent` call is background; completion arrives as a session notification. No sequential launches.
 
 ### Layer 1: Ultrabrain Per-Change Analysis (up to 10)
 
 For each change group, spawn one ultrabrain agent. Each gets only its portion of the diff — not the full changeset.
 
 ```
-task(
-  category="ultrabrain",
-  model="gpt-5.6-sol",
-  run_in_background=true,
-  load_skills=[],
-  description="Deep analysis: {GROUP_NAME}",
+subagent({
+  agent: "sisyphus-junior",
+  description: "Deep analysis: {GROUP_NAME}",
   prompt="""
 <review_type>PER-CHANGE DEEP ANALYSIS</review_type>
 <change_group>{GROUP_NAME}</change_group>
@@ -163,14 +160,13 @@ OUTPUT FORMAT:
 Spawn a sub-agent that loads the `/review-work` skill. The review-work skill runs manual QA on the real surface itself, then launches ONE gate reviewer (oracle) that audits goal compliance, code quality, security, missed context, and the QA evidence. The review passes only on a clean QA matrix plus APPROVE.
 
 ```
-task(
-  category="unspecified-high",
-  model="gpt-5.6-sol",
-  run_in_background=true,
-  load_skills=["review-work"],
-  description="Run /review-work on all unpublished changes",
+subagent({
+  agent: "sisyphus-junior",
+  description: "Run /review-work on all unpublished changes",
   prompt="""
 Run /review-work on the unpublished changes between v{PUBLISHED} and HEAD.
+
+Load the `review-work` skill from the skill tree and follow it exactly.
 
 GOAL: Review all changes heading into npm publish of oh-my-opencode. These changes span {COMMIT_COUNT} commits across {FILE_COUNT} files.
 
@@ -194,12 +190,9 @@ Follow the /review-work skill flow exactly — run the manual QA phase, launch t
 The oracle gets the full picture — all commits, full diff stat, and changed file list. It provides the final release readiness assessment.
 
 ```
-task(
-  subagent_type="oracle",
-  model="gpt-5.6-sol",
-  run_in_background=true,
-  load_skills=[],
-  description="Oracle: overall release synthesis and version bump recommendation",
+subagent({
+  agent: "oracle",
+  description: "Oracle: overall release synthesis and version bump recommendation",
   prompt="""
 <review_type>RELEASE SYNTHESIS — OVERALL ASSESSMENT</review_type>
 
@@ -296,7 +289,7 @@ OUTPUT FORMAT:
 
 ## Phase 3: Collect Results
 
-As agents complete (system notifications), collect via `background_output(task_id="...")`.
+As agents complete (system notifications), read each child's reported result from its completion notification — do not poll.
 
 Track completion in a table:
 
@@ -417,7 +410,7 @@ Compile the final report:
 |-----------|----------|
 | Publishing without waiting for all agents | **CRITICAL** |
 | Spawning ultrabrains sequentially instead of in parallel | CRITICAL |
-| Using `run_in_background=false` for any agent | CRITICAL |
+| Serializing subagent calls instead of launching them in one turn | CRITICAL |
 | Skipping the Oracle synthesis | HIGH |
 | Not reading file contents for Oracle (it cannot read files) | HIGH |
 | Grouping all changes into 1-2 ultrabrains instead of distributing | HIGH |

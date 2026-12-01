@@ -26,9 +26,9 @@ Generate hierarchical AGENTS.md files. Root + complexity-scored subdirectories.
 4. **Review** - Deduplicate, trim, validate
 
 <critical>
-**TodoWrite ALL phases. Mark in_progress → completed in real-time.**
+**todowrite ALL phases. Mark in_progress → completed in real-time.**
 ```
-TodoWrite([
+todowrite([
   { id: "discovery", content: "Fire explore agents + LSP/ast-grep map + read existing", status: "pending", priority: "high" },
   { id: "scoring", content: "Score directories, determine locations", status: "pending", priority: "high" },
   { id: "generate", content: "Generate AGENTS.md files (root + subdirs)", status: "pending", priority: "high" },
@@ -49,12 +49,12 @@ Don't wait-these run async while main session works. **Ground every agent in rea
 
 ```
 // Fire all at once, collect results later
-task(subagent_type="explore", load_skills=[], description="Explore project structure", run_in_background=true, prompt="Project structure: map real layout via glob + lsp_symbols scope=workspace → REPORT deviations from standard patterns")
-task(subagent_type="explore", load_skills=[], description="Find entry points", run_in_background=true, prompt="Entry points: FIND main files, trace reach via lsp_symbols + lsp_find_references → REPORT non-standard organization")
-task(subagent_type="explore", load_skills=[], description="Find conventions", run_in_background=true, prompt="Conventions: FIND config files (.eslintrc, pyproject.toml, .editorconfig) → REPORT project-specific rules")
-task(subagent_type="explore", load_skills=[], description="Find anti-patterns", run_in_background=true, prompt="Anti-patterns: FIND 'DO NOT', 'NEVER', 'ALWAYS', 'DEPRECATED' comments → LIST forbidden patterns")
-task(subagent_type="explore", load_skills=[], description="Explore build/CI", run_in_background=true, prompt="Build/CI: FIND .github/workflows, Makefile → REPORT non-standard patterns")
-task(subagent_type="explore", load_skills=[], description="Find test patterns", run_in_background=true, prompt="Test patterns: FIND test configs/structure; lsp_find_references on core modules to see what is covered → REPORT unique conventions")
+subagent({ agent: "explore", description: "Explore project structure", prompt="Project structure: map real layout via glob + lsp_symbols scope=workspace → REPORT deviations from standard patterns" })
+subagent({ agent: "explore", description: "Find entry points", prompt="Entry points: FIND main files, trace reach via lsp_symbols + lsp_find_references → REPORT non-standard organization" })
+subagent({ agent: "explore", description: "Find conventions", prompt="Conventions: FIND config files (.eslintrc, pyproject.toml, .editorconfig) → REPORT project-specific rules" })
+subagent({ agent: "explore", description: "Find anti-patterns", prompt="Anti-patterns: FIND 'DO NOT', 'NEVER', 'ALWAYS', 'DEPRECATED' comments → LIST forbidden patterns" })
+subagent({ agent: "explore", description: "Explore build/CI", prompt="Build/CI: FIND .github/workflows, Makefile → REPORT non-standard patterns" })
+subagent({ agent: "explore", description: "Find test patterns", prompt="Test patterns: FIND test configs/structure; lsp_find_references on core modules to see what is covered → REPORT unique conventions" })
 ```
 
 <dynamic-agents>
@@ -80,9 +80,9 @@ max_depth=$(find . -type d -not -path '*/node_modules/*' -not -path '*/.git/*' |
 Example spawning:
 ```
 // 500 files, 50k lines, depth 6, 15 large files → spawn 5+5+2+1 = 13 additional agents
-task(subagent_type="explore", load_skills=[], description="Analyze large files", run_in_background=true, prompt="Large file analysis: FIND files >500 lines, REPORT complexity hotspots")
-task(subagent_type="explore", load_skills=[], description="Explore deep modules", run_in_background=true, prompt="Deep modules at depth 4+: FIND hidden patterns, internal conventions")
-task(subagent_type="explore", load_skills=[], description="Find shared utilities", run_in_background=true, prompt="Cross-cutting concerns: FIND shared utilities across directories")
+subagent({ agent: "explore", description: "Analyze large files", prompt="Large file analysis: FIND files >500 lines, REPORT complexity hotspots" })
+subagent({ agent: "explore", description: "Explore deep modules", prompt="Deep modules at depth 4+: FIND hidden patterns, internal conventions" })
+subagent({ agent: "explore", description: "Find shared utilities", prompt="Cross-cutting concerns: FIND shared utilities across directories" })
 // ... more based on calculation
 ```
 </dynamic-agents>
@@ -133,8 +133,8 @@ Only if LSP is unavailable: explore agents + ast-grep alone, and mark reference 
 ### Collect Background Results
 
 ```
-// After main session analysis done, collect all task results
-for each background task ID (`bg_...`): background_output(task_id="bg_...")
+// After main session analysis done, read each child's completion notification
+for each spawned child session id (`ses_...`): read its reported findings
 ```
 
 **Merge: bash + LSP/ast-grep + existing + explore findings. Mark "discovery" as completed.**
@@ -244,13 +244,13 @@ Launch writing tasks for each location:
 
 ```
 for loc in AGENTS_LOCATIONS (except root):
-  task(category="writing", load_skills=[], run_in_background=false, description="Generate AGENTS.md", prompt=`
+  subagent({ agent: "sisyphus-junior", description: "Generate AGENTS.md for ${loc.path}", prompt: `
     Generate AGENTS.md for: ${loc.path}
     - Reason: ${loc.reason}
     - 30-80 lines max
     - NEVER repeat parent content
     - Sections: OVERVIEW (1 line), STRUCTURE (if >5 subdirs), WHERE TO LOOK, CONVENTIONS (if different), ANTI-PATTERNS
-  `)
+  ` })
 ```
 
 **Wait for all. Mark "generate" as completed.**

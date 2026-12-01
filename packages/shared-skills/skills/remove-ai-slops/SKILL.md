@@ -9,7 +9,7 @@ argument-hint: "[file ...]"
 ## Inputs
 
 - **Default scope**: branch diff vs `merge-base main` (no arguments needed)
-- **Optional scope**: explicit file list passed by the caller (e.g., a Ralph workflow's changed-files set)
+- **Optional scope**: explicit file list passed by the caller (e.g., a goal/loop run's changed-files set)
 
 ## What this skill does
 
@@ -103,7 +103,7 @@ A pass is complete only when all applicable gates are green. Skip gates that are
 
 ## Process
 
-### Phase 0: Plan with TodoWrite
+### Phase 0: Plan with todowrite
 
 Create todos for all phases below. Mark `in_progress` one at a time.
 
@@ -161,16 +161,16 @@ File: src/bar.py
 
 Order rule (safest → riskiest): comments → dead code → defensive → duplication → complexity → abstraction/boundary → performance → tests → oversized-modules. This minimizes blast radius of any one change.
 
-### Phase 4: Parallel slop removal via `deep-low` agents in batches of 5
+### Phase 4: Parallel slop removal via `sisyphus-junior` children in batches of 5
 
-Files are processed by `deep-low` category agents with the `$omo:remove-ai-slops` skill loaded, **batched 5 at a time in parallel**. The executable skill name is `remove-ai-slops`. The `deep-low` category gives the agent enough thoroughness to correctly evaluate the 9 categories and respect the KEEP rules without slipping into surface fixes; the 5-wide batch is the sweet spot — more than 5 creates result-merging noise and context contention, fewer wastes parallelism.
+Files are processed by `sisyphus-junior` children with the `remove-ai-slops` skill named in their brief, **batched 5 at a time in parallel**. The skill gives the child enough thoroughness to correctly evaluate the 9 categories and respect the KEEP rules without slipping into surface fixes; the 5-wide batch is the sweet spot — more than 5 creates result-merging noise and context contention, fewer wastes parallelism.
 
 **Batching protocol** (strict):
 
 1. Slice the in-scope file list into chunks of up to 5 files.
-2. For each chunk, launch all `task` calls **in a single message**, every one with `run_in_background=true`.
-3. End your turn. Wait for the system to send `<system-reminder>` notifications as each task finishes.
-4. Once all 5 in the batch complete, collect each result via `background_output(task_id=...)`.
+2. For each chunk, launch all `subagent` calls **in a single message**.
+3. End your turn. Wait for the completion notifications as each child finishes.
+4. Once all 5 in the batch complete, read each child's reported result from its notification.
 5. Launch the next batch of 5. Repeat until every file is processed.
 6. If total files ≤ 5, launch all in one batch.
 
@@ -179,11 +179,9 @@ Files are processed by `deep-low` category agents with the `$omo:remove-ai-slops
 **Per-file invocation** (one of the 5 in a batch):
 
 ```
-task(
-  category="deep-low",
-  load_skills=["remove-ai-slops"],
-  run_in_background=true,
-  description="Slop removal: {filename}",
+subagent({
+  agent: "sisyphus-junior",
+  description: "Slop removal: {filename}",
   prompt="""
 Remove AI slops from: {file_path}
 
@@ -206,7 +204,7 @@ For each skipped issue, give reason.
 )
 ```
 
-**Batch failure handling**: a `multi_agent_v1.wait_agent` timeout only means no new mailbox update arrived, not that a `deep-low` agent failed. For long passes, require each child to send `WORKING: <file> - <current phase>` and `BLOCKED: <reason>` only when it cannot progress. Treat a running child as alive. Mark a file for retry only when the child is completed without the deliverable, ack-only after followup, explicitly `BLOCKED:`, or no longer running. Do NOT block the remaining 4 in that batch; collect successful results and retry the failed file once later. If retry also fails, escalate that file under "Issues Found & Fixed" in the final report.
+**Batch failure handling**: a missing completion notification only means that child has not finished, not that it failed. Treat a running child as alive. Mark a file for retry only when the child completes without the deliverable, is ack-only after a follow-up, or is no longer running. Do NOT block the remaining 4 in that batch; collect successful results and retry the failed file once later. If retry also fails, escalate that file under "Issues Found & Fixed" in the final report.
 
 ### Phase 5: Verify with quality gates + critical review
 

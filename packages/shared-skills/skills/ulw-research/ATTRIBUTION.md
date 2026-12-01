@@ -21,7 +21,7 @@ unresolved/refuted annex) is inspired by the data-flow-lock verification design 
   allowlist the synthesis draws from, so skipping verification leaves nothing to
   synthesize. No insane-research code is copied or redistributed. The upstream gate is
   a Python checker (`validate_ledger.py`); this skill translates the concept into a
-  runtime-agnostic prompt + message-text contract, because the Codex Light edition has
+  runtime-agnostic prompt + message-text contract, because the agent harness has
   no guaranteed Python.
 
 ```

@@ -39,13 +39,13 @@ This gives you the definitive list of unused locals, imports, parameters, and ty
 **Explore agents (fire ALL simultaneously as background):**
 
 ```
-task(subagent_type="explore", run_in_background=true, load_skills=[],
+subagent({ agent: "explore",
   description="Find orphaned files",
-  prompt="Find files in src/ NOT imported by any other file. Check all import statements. EXCLUDE: index.ts, *.test.ts, entry points, .md, packages/. Return: file paths.")
+  prompt="Find files in src/ NOT imported by any other file. Check all import statements. EXCLUDE: index.ts, *.test.ts, entry points, .md, packages/. Return: file paths." })
 
-task(subagent_type="explore", run_in_background=true, load_skills=[],
+subagent({ agent: "explore",
   description="Find unused exported symbols",
-  prompt="Find exported functions/types/constants in src/ that are never imported by other files. Cross-reference: for each export, grep the symbol name across src/ — if it only appears in its own file, it's a candidate. EXCLUDE: src/index.ts exports, test files. Return: file path, line, symbol name, export type.")
+  prompt="Find exported functions/types/constants in src/ that are never imported by other files. Cross-reference: for each export, grep the symbol name across src/ — if it only appears in its own file, it's a candidate. EXCLUDE: src/index.ts exports, test files. Return: file path, line, symbol name, export type." })
 ```
 
 </parallel-scan>
@@ -112,13 +112,11 @@ Files in the same directory CAN be batched together (they won't conflict as long
 For EACH batch, fire a deep agent:
 
 ```
-task(
-  category="deep-low",
-  load_skills=["typescript-programmer", "git-master"],
-  run_in_background=true,
+subagent({
+  agent: "sisyphus-junior",
   description="Remove dead code batch N: [brief description]",
   prompt="[see template below]"
-)
+})
 ```
 
 <agent-prompt-template>

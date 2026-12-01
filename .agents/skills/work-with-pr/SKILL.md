@@ -38,8 +38,7 @@ Create a fresh isolated worktree for each PR before implementation starts. The u
 Before creating anything, decompose the task into the smallest atomic PRs that each compile, pass, and deliver one reviewable slice. Prefer more small PRs over one large one — a 200-line PR gets a real review; a 2000-line PR gets a rubber stamp. Sequence by dependency: independent slices branch off the base and run in parallel; dependent slices stack, each branched off the previous.
 
 Building more than one independent PR concurrently is the recommended default, not an exotic option:
-- **Subagents** — dispatch one background subagent per PR, each owning its own worktree, branch, and the full Phase 0→4 lifecycle.
-- **Team** — for larger fan-outs, form a team (`team_mode`) and assign one member per PR.
+- **Subagents** — dispatch one background `subagent` per PR, each owning its own worktree, branch, and the full Phase 0→4 lifecycle. This is the only fan-out mechanism: the native harness has no team layer, so a wider fan-out is more `subagent` calls, not a different tool.
 
 When the work is large enough to need a plan (`ulw-plan`), this decomposition is not optional polish: the plan MUST encode the atomic PRs, their dependency order, and which run in parallel as first-class structure.
 

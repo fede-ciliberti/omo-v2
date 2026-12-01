@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseFrontmatter } from "@oh-my-opencode/utils";
-import { isSkillMarkdownSourcePath, materializeFrontendRefs } from "./scripts/materialize-frontend-refs.mjs";
+import { isSkillMarkdownSourcePath, materializeFrontendRefs, normalizeUiReasoningCsv, scrubRemovedHarnessNames } from "./scripts/materialize-frontend-refs.mjs";
 import { brandStems, designpowersThirdPartyRelativePaths, tasteSkillArtifactFiles, thirdPartyRelativePaths, uiUxDbScripts, upstreamsRoot } from "./scripts/frontend-refs-manifest.mjs";
 
 type SkillFrontmatter = {
@@ -98,6 +98,20 @@ describe("materialize-frontend-refs", () => {
 		const upstream = readFileSync(join(upstreamsRoot, "open-design", "design-systems", "apple", "DESIGN.md"), "utf8");
 		const materialized = readFileSync(join(materializeRoot, "references", "design", "apple.md"), "utf8");
 		expect(materialized).toBe(upstream);
+	});
+
+	test("normalizes the inert ui-ux-db reasoning key that names a removed primitive", () => {
+		// given a reasoning cell carrying the conditional key
+		const row = `"{""must_have"": ""portfolio"", ""if_team_collaboration"": ""add-updates""}"`;
+		// then the key ships under its neutral name and nothing else changes
+		expect(normalizeUiReasoningCsv(row)).toBe(`"{""must_have"": ""portfolio"", ""if_multi_user"": ""add-updates""}"`);
+	});
+
+	test("scrubs a removed harness name from materialized brand copy", () => {
+		// given brand copy that lists the removed product among integration logos
+		const copy = "Grid of integration logos (Codex, Claude Code, OpenCode, LangChain, etc.)";
+		// then the removed product is dropped and the rest of the sentence survives
+		expect(scrubRemovedHarnessNames(copy)).toBe("Grid of integration logos (Claude Code, OpenCode, LangChain, etc.)");
 	});
 
 	test("missing submodule is a soft skip in non-strict mode", () => {

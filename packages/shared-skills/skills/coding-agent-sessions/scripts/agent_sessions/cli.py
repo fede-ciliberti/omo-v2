@@ -66,7 +66,7 @@ def _parse() -> tuple[str, Options, list[str]]:
         elif arg == "--platform":
             platform = args[index + 1].strip().lower()
             if "," in platform:
-                raise SystemExit("Use repeated --platform flags, for example: --platform senpi --platform opencode")
+                raise SystemExit("Use repeated --platform flags, for example: --platform opencode --platform claude")
             platforms.append(platform)
             index += 2
         elif arg == "--from":

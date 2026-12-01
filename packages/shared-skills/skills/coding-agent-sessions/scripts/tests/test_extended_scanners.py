@@ -34,11 +34,7 @@ def _sessions_by_platform(items: list[Session]) -> dict[str, Session]:
 
 def test_default_platforms_are_canonical_transcript_sources() -> None:
     required = {
-        "codex",
         "claude",
-        "senpi",
-        "oh-my-pi",
-        "gajae-code",
         "opencode",
         "openclaw",
         "droid",

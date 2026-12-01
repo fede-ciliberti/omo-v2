@@ -5,9 +5,9 @@ import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-// Regression for lazycodex#111: the script must resolve `typescript` from the
-// caller project (cwd), not from the script's own location, so it works when
-// executed from an installed `~/.codex/...` skill cache.
+// Regression: the script must resolve `typescript` from the caller project
+// (cwd), not from the script's own location, so it works when executed from an
+// installed skill cache outside the project.
 
 const scriptSource = join(import.meta.dir, "check-no-excuse-rules.ts")
 const repoRequire = createRequire(import.meta.url)
@@ -26,12 +26,12 @@ function runNoExcuse(cwd: string, target: string) {
 	})
 }
 
-describe("#given the no-excuse script is executed from an installed ~/.codex-style skill cache", () => {
+describe("#given the no-excuse script is executed from an installed skill cache", () => {
 	beforeAll(() => {
 		// given a cache copy of the script outside any project, and two caller projects:
 		// one providing node_modules/typescript, one without typescript at all
 		tempRoot = mkdtempSync(join(tmpdir(), "no-excuse-cache-repro-"))
-		const cacheDir = join(tempRoot, ".codex", "skills", "programming", "scripts", "typescript")
+		const cacheDir = join(tempRoot, ".cache", "skills", "programming", "scripts", "typescript")
 		mkdirSync(cacheDir, { recursive: true })
 		cachedScript = join(cacheDir, "check-no-excuse-rules.ts")
 		copyFileSync(scriptSource, cachedScript)

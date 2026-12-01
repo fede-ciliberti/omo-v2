@@ -21,7 +21,7 @@
  *
  * The `typescript` package is resolved from the caller project (process.cwd()),
  * not from this script's location, so the script works when executed from an
- * installed skill-cache path (e.g. ~/.codex/...) against a project checkout.
+ * installed skill-cache path against a project checkout.
  *
  * Exit codes:
  *   0 - no violations
