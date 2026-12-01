@@ -245,8 +245,8 @@ only the claimer's review clears them.
 
 ## Versioning and deploy
 
-- Level: `minimal`; trunk `v2`; remote `origin` = the private fork. The upstream repository is
-  read-only and never receives a push.
+- Level: `minimal`; trunk `v2`; remote `origin` = the public fork
+  (`fede-ciliberti/omo-v2`). The upstream repository is read-only and never receives a push.
 - Code changes (source, tests, scripts, workflows, agent rules) → branch + PR with a merge
   commit, only with explicit authorization. Docs with no runtime effect (`*.md`) → direct
   commit to the trunk.
