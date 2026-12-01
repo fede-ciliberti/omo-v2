@@ -31,24 +31,24 @@ describe("isTransientRetryReservationOwner", () => {
 
   test("#given an unrelated owner #then it is not transient", () => {
     expect(isTransientRetryReservationOwner("user-prompt")).toBe(false)
-    expect(isTransientRetryReservationOwner("ralph-loop")).toBe(false)
+    expect(isTransientRetryReservationOwner("internal-continuation")).toBe(false)
     expect(isTransientRetryReservationOwner("runtime-fallback:session.status")).toBe(false)
   })
 })
 
 describe("reservationSourceMatches supersedeTransientRetryOwners", () => {
   test("#given a model-suggestion-retry reservation and a foreign expected source #when supersede is on #then it matches", () => {
-    expect(reservationSourceMatches("model-suggestion-retry", "ralph-loop", undefined, true)).toBe(true)
+    expect(reservationSourceMatches("model-suggestion-retry", "internal-continuation", undefined, true)).toBe(true)
     expect(reservationSourceMatches("model-suggestion-retry:sync", "runtime-fallback:x", undefined, true)).toBe(true)
   })
 
   test("#given a model-suggestion-retry reservation #when supersede is off #then it does NOT match a foreign source", () => {
-    expect(reservationSourceMatches("model-suggestion-retry", "ralph-loop", undefined, false)).toBe(false)
-    expect(reservationSourceMatches("model-suggestion-retry", "ralph-loop")).toBe(false)
+    expect(reservationSourceMatches("model-suggestion-retry", "internal-continuation", undefined, false)).toBe(false)
+    expect(reservationSourceMatches("model-suggestion-retry", "internal-continuation")).toBe(false)
   })
 
   test("#given a user-prompt reservation #when supersede is on #then it is still NOT matched (foreground turn protected)", () => {
-    expect(reservationSourceMatches("user-prompt", "ralph-loop", undefined, true)).toBe(false)
+    expect(reservationSourceMatches("user-prompt", "internal-continuation", undefined, true)).toBe(false)
   })
 })
 
@@ -63,7 +63,7 @@ describe("releasePromptAsyncReservation supersedeTransientRetryOwners", () => {
     reserve(sessionID, "model-suggestion-retry")
 
     // when
-    const released = releasePromptAsyncReservation(sessionID, "ralph-loop", {
+    const released = releasePromptAsyncReservation(sessionID, "internal-continuation", {
       supersedeTransientRetryOwners: true,
     })
 
@@ -78,7 +78,7 @@ describe("releasePromptAsyncReservation supersedeTransientRetryOwners", () => {
     reserve(sessionID, "model-suggestion-retry")
 
     // when
-    const released = releasePromptAsyncReservation(sessionID, "ralph-loop")
+    const released = releasePromptAsyncReservation(sessionID, "internal-continuation")
 
     // then
     expect(released).toBe(false)

@@ -11,7 +11,6 @@ node_modules/
 # Build output
 dist/
 .vitest/
-packages/omo-codex/plugin/skills/
 
 # Platform binaries (built, not committed)
 packages/*/bin/oh-my-opencode
@@ -35,8 +34,6 @@ npm-debug.log*
 # Lock files (use bun.lockb instead)
 package-lock.json
 !packages/lsp-tools-mcp/package-lock.json
-!packages/lsp-daemon/package-lock.json
-!packages/omo-codex/plugin/package-lock.json
 yarn.lock
 
 # Environment
@@ -75,5 +72,3 @@ plans/
 !.omo/fixtures/**
 !.omo/init-deep.json
 
-# Rust workspace (crates/senpi-desktop-*)
-/target

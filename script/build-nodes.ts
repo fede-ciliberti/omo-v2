@@ -7,11 +7,8 @@ export type BuildNode = {
 
 export const BUILD_NODES: BuildNode[] = [
 	{ id: "lsp-tools-mcp", command: "bun", args: ["run", "build:lsp-tools-mcp"], deps: [] },
-	// V2 port (task 18): entry points retargeted from the removed V1-line sources
-	// (the former V1 index, tui and CLI entries) to the V2 plugin entries.
-	// The V1 CLI nodes ("cli", "cli-node") are dropped: the `omo` CLI is a thin wrapper
-	// around omo-native and was never part of the port scope. Full retarget
-	// (package.json exports, installer) is finalized in task 22.
+	// Entry points are the V2 plugin entries. The former V1 index/tui/CLI nodes are
+	// dropped: the plugin ships no CLI and no second harness.
 	{ id: "index", command: "bun", args: ["build", "packages/omo-opencode/src/v2/index.ts", "--outdir", "dist", "--target", "bun", "--format", "esm", "--external", "zod", "--external", "@opencode/plugin", "--external", "@opencode/plugin/tui", "--external", "@opencode/client"], deps: [] },
 	// Canonical project content (.agents -> dist/content). Independent of the plugin bundle:
 	// `registerSkills` / `registerCommands` resolve it from the built dist at runtime.
@@ -25,8 +22,8 @@ export const BUILD_NODES: BuildNode[] = [
  * A profile names the nodes a consumer actually needs; its dependency closure is added
  * automatically.
  *
- * The former `omo-native` binary profile went away with the compiled-binary release path
- * (task 21): there is no artifact left that consumes a partial node subset.
+ * The former compiled-binary release path is gone: there is no artifact left that consumes a
+ * partial node subset.
  */
 export const BUILD_PROFILES: Record<string, readonly string[]> = {}
 

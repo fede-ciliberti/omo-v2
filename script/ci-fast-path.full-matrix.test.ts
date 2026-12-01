@@ -150,7 +150,7 @@ describe("full-matrix classification", () => {
 
   describe("#given a platform-sensitive changed path", () => {
     test.each([
-      ["basename contains windows", "packages/senpi-task/src/runners/rpc-process.windows.test.ts"],
+      ["basename contains windows", "packages/utils/src/runners/rpc-process.windows.test.ts"],
       ["basename contains win32", "packages/utils/src/spawn-win32.ts"],
       ["powershell script", "script/qa/run-smoke.ps1"],
       ["ci workflow", ".github/workflows/ci.yml"],

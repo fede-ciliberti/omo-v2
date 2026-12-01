@@ -2,7 +2,7 @@
 
 This file enumerates third-party components redistributed by the root `oh-my-opencode` package surface from `package.json` `files[]`, root production dependencies, and bundled MCP/runtime payloads.
 
-Maintenance note: update this file by hand with the audited component list; the previous `scripts/check-third-party-notices.mjs` checker was removed with the Codex surface. Task 11 owns tarball ship verification.
+Maintenance note: update this file by hand with the audited component list; the previous `scripts/check-third-party-notices.mjs` checker was removed during the native-first cleanup.
 
 ## Downloaded binaries
 
@@ -10,7 +10,7 @@ Maintenance note: update this file by hand with the audited component list; the 
 - License: MIT, as declared by the upstream project.
 - Copyright: Yeongyu Kim and contributors.
 - Upstream URL: https://github.com/code-yeongyu/go-claude-code-comment-checker/releases
-- Distribution: the OpenCode hook downloads the host-platform release binary into its local cache on first use. The root package no longer installs the npm package or its all-platform `vendor/` payload. Separate Codex component notices remain in `packages/omo-codex/THIRD-PARTY-NOTICES.md`.
+- Distribution: the OpenCode hook downloads the host-platform release binary into its local cache on first use. The root package no longer installs the npm package or its all-platform `vendor/` payload.
 
 ## Components
 
@@ -86,23 +86,11 @@ Maintenance note: update this file by hand with the audited component list; the 
 - Upstream URL: https://github.com/microsoft/node-jsonc-parser
 - Where-bundled: root production dependency.
 
-### pi-comment-checker
-- License: MIT, from `packages/omo-codex/plugin/components/comment-checker/LICENSE` and component NOTICE.
-- Copyright: Yeongyu Kim.
-- Upstream URL: https://github.com/code-yeongyu
-- Where-bundled: ported source in `packages/omo-codex/plugin/components/comment-checker`, shipped by the root package file surface.
-
 ### pi-lsp-client
-- License: MIT, from `packages/lsp-tools-mcp/LICENSE`, `packages/lsp-tools-mcp/NOTICE`, and `packages/omo-codex/plugin/components/lsp/LICENSE`.
+- License: MIT, from `packages/lsp-tools-mcp/LICENSE` and `packages/lsp-tools-mcp/NOTICE`.
 - Copyright: Yeongyu Kim.
 - Upstream URL: https://github.com/code-yeongyu
-- Where-bundled: adapted LSP runtime in `packages/lsp-tools-mcp`, `packages/lsp-core`, and the Codex plugin LSP component shipped by the root package file surface.
-
-### pi-rules
-- License: MIT, from `packages/omo-codex/plugin/components/rules/LICENSE` and component NOTICE.
-- Copyright: Yeongyu Kim.
-- Upstream URL: https://github.com/code-yeongyu
-- Where-bundled: ported rules/context loading behavior in `packages/omo-codex/plugin/components/rules`, shipped by the root package file surface.
+- Where-bundled: adapted LSP runtime in `packages/lsp-tools-mcp` and `packages/lsp-core`, shipped by the root package file surface.
 
 ### picocolors@1.1.1
 - License: ISC, from `node_modules/picocolors/LICENSE`.

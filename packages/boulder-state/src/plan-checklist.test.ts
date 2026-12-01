@@ -21,7 +21,7 @@ const SCAFFOLD_PLAN_MARKDOWN = [
   "- [ ] Outside tracked sections must be ignored",
   "",
   "## Final verification wave",
-  "- [ ] F1. Exercise the Codex Stop surface",
+  "- [ ] F1. Exercise the Stop surface",
   "- [X] F2. Preserve completed final verification rows",
   "- [ ] 3. Wrong final-wave label must be ignored",
 ].join("\n")

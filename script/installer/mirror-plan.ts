@@ -1,6 +1,6 @@
 export const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?$/
 export const KEEP_BETAS = 20
-const MIRRORED_ASSET = /^(?:omo-(?:darwin|linux|windows)-[a-z0-9-]+(?:\.exe)?|SHA256SUMS|senpi-desktop-engine-[A-Za-z0-9._-]+)$/
+const MIRRORED_ASSET = /^(?:omo-(?:darwin|linux|windows)-[a-z0-9-]+(?:\.exe)?|SHA256SUMS)$/
 const BINARY = /^omo-(?:darwin|linux|windows)-/
 const HEX64 = /^[0-9a-f]{64}$/
 

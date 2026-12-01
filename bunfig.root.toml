@@ -5,7 +5,6 @@ pathIgnorePatterns = [
   "packages/web/**",
   "packages/lsp-tools-mcp/**",
   "packages/shared-skills/upstreams",
-  "packages/omo-senpi/**",
 ]
 
 [loader]

@@ -5,10 +5,8 @@ pathIgnorePatterns = [
   "packages/web/**",
   "packages/lsp-tools-mcp/**",
   "packages/shared-skills/upstreams",
-  "packages/omo-senpi/**",
   "packages/omo-opencode/**",
   "packages/model-core/**",
-  "packages/omo-senpi/**",
   "packages/shared-skills/provenance-gate.test.ts",
   "script/release-version.test.ts",
 ]

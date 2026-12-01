@@ -21,8 +21,6 @@ Analyze every change against these exact layers:
 | `omo pure components` | `packages/*-core`, MCP packages, `packages/shared-skills`, reusable scripts | Do shared components need a patch/minor/major release note even if adapters only consume them internally? |
 | `omo opencode` | Root `oh-my-opencode` / `oh-my-openagent`, `src/`, `.agents/`, CLI, config, hooks, tools, docs | What semver bump should the npm packages use? |
 
-Exclude commits and paths matching `senpi`, `omo-senpi`, `senpi-task`, `pi-goal`, or `pi-webfetch` from user-facing notes and version recommendations. Record them only in a separate internal-adapter exclusion ledger.
-
 ## Steps:
 1. Detect latest published versions for `oh-my-opencode` and `oh-my-openagent`.
 2. Run `git diff v{published-version}..HEAD` to see actual changes.

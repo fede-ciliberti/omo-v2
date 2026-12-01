@@ -121,14 +121,6 @@ describe("root test CI partition", () => {
     )
   })
 
-  test("#given the dedicated Senpi compatibility job #when root tests run #then omo-senpi is excluded on every OS", () => {
-    expect(quotedPatterns(rootConfig)).toContain("packages/omo-senpi/**")
-    expect(quotedPatterns(readFileSync(win2ParallelConfigPath, "utf8"))).toContain(
-      "packages/omo-senpi/**",
-    )
-    expect(quotedPatterns(readFileSync(win2ConfigPath, "utf8"))).toContain("packages/omo-senpi/**")
-  })
-
   test("#given measured package groups #when the matrix command is rendered #then native file sharding is not used", () => {
     const job = rootTestJob()
 

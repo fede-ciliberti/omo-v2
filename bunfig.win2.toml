@@ -7,7 +7,6 @@ pathIgnorePatterns = [
   "packages/shared-skills/upstreams",
   "packages/omo-opencode/**",
   "packages/model-core/**",
-  "packages/omo-senpi/**",
 ]
 
 [loader]
