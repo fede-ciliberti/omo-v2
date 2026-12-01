@@ -6,12 +6,7 @@ export type BuildNode = {
 }
 
 export const BUILD_NODES: BuildNode[] = [
-	{ id: "git-bash-mcp", command: "bun", args: ["run", "build:git-bash-mcp"], deps: [] },
-	{ id: "ast-grep-mcp", command: "bun", args: ["run", "build:ast-grep-mcp"], deps: [] },
 	{ id: "lsp-tools-mcp", command: "bun", args: ["run", "build:lsp-tools-mcp"], deps: [] },
-	{ id: "lsp-daemon", command: "bun", args: ["run", "build:lsp-daemon"], deps: [] },
-	{ id: "codex-plugin", command: "bun", args: ["run", "build:codex-plugin"], deps: ["git-bash-mcp", "lsp-tools-mcp", "lsp-daemon"] },
-	{ id: "senpi-plugin", command: "bun", args: ["run", "build:senpi-plugin:stage"], deps: ["ast-grep-mcp", "lsp-daemon", "codex-plugin"] },
 	// V2 port (task 18): entry points retargeted from the removed V1-line sources
 	// (the former V1 index, tui and CLI entries) to the V2 plugin entries.
 	// The V1 CLI nodes ("cli", "cli-node") are dropped: the `omo` CLI is a thin wrapper
@@ -24,7 +19,6 @@ export const BUILD_NODES: BuildNode[] = [
 	{ id: "shared-skills-assets", command: "bun", args: ["run", "build:shared-skills-assets"], deps: ["index"] },
 	{ id: "node-require-shim", command: "bun", args: ["run", "build:node-require-shim"], deps: ["index"] },
 	{ id: "declarations", command: "tsc", args: ["--emitDeclarationOnly"], deps: [] },
-	{ id: "codex-install", command: "bun", args: ["run", "build:codex-install"], deps: [] },
 	{ id: "schema", command: "bun", args: ["run", "build:schema"], deps: [] },
 	{ id: "omo-schema", command: "bun", args: ["run", "build:omo-schema"], deps: [] },
 ]
