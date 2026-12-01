@@ -14,6 +14,7 @@ copy step; keep the paths stable when you can.
 | --- | --- |
 | What the plugin is, in one page | [docs/guide/overview.md](guide/overview.md) |
 | Installing and loading the plugin | [docs/guide/installation.md](guide/installation.md) |
+| Install page the marketing site renders (`plugins` array + tab widget) | [docs/guide/install.md](guide/install.md) |
 | Goal, plan, todos, and the boulder bridge | [docs/guide/orchestration.md](guide/orchestration.md) |
 | Which agent should run on which model | [docs/guide/agent-model-matching.md](guide/agent-model-matching.md) |
 | Feature-by-feature reference (agents, permissions, skills, commands, MCP) | [docs/reference/features.md](reference/features.md) |
