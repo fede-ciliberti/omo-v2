@@ -35,5 +35,6 @@ bun test packages/model-core
 - pattern aliases must not rewrite canonical snapshot ids;
 - requirement models must stay canonical and snapshot-backed.
 
-The scheduled `refresh-model-capabilities` workflow runs the same suite before opening an
-automated snapshot refresh PR.
+There is no automated snapshot-refresh workflow: the bundled snapshot
+(`packages/model-core/fixtures/model-capabilities.generated.json`) is updated alongside the
+source change that needs it, and the guardrail suite above is the gate.

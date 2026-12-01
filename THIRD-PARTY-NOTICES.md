@@ -2,7 +2,7 @@
 
 This file enumerates third-party components redistributed by the root `oh-my-opencode` package surface from `package.json` `files[]`, root production dependencies, and bundled MCP/runtime payloads.
 
-Generator/checker note: update this file with the audited component list, then run `node scripts/check-third-party-notices.mjs`. Task 11 owns tarball ship verification.
+Maintenance note: update this file by hand with the audited component list; the previous `scripts/check-third-party-notices.mjs` checker was removed with the Codex surface. Task 11 owns tarball ship verification.
 
 ## Downloaded binaries
 

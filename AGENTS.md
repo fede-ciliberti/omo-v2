@@ -28,9 +28,8 @@ oh-my-opencode/
 │   └── web/                   # marketing site (own lockfile, own CI workflow)
 ├── .agents/                   # canonical project skills + commands (packaged at build)
 ├── script/                    # Bun/TS build, publish and repo-invariant automation
-├── scripts/                   # repo-root Node ESM notice helpers
+├── scripts/                   # repo-root Node ESM dev gates
 ├── docs/                      # user-facing documentation
-├── assets/                    # generated help/schema assets
 ├── tests/ test-support/       # repo-level integration tests and shared helpers
 ├── dist/                      # build output (gitignored)
 └── .omo/                      # agent workspace: plans, evidence, ulw-execute ledger
@@ -221,7 +220,6 @@ change that touches them, and mirror the change in [CONTRIBUTING.md](./CONTRIBUT
 | `lint-workflows.yml` | actionlint over `.github/workflows/**` |
 | `review-claims.yml` | Review-claim labels |
 | `package-labels.yml` | Package labels on issues and PRs |
-| `refresh-model-capabilities.yml` | Weekly model-capability refresh |
 | `stats.yml` | Weekly download counts |
 | `web-ci.yml` / `web-deploy.yml` | `packages/web` build and Cloudflare deploy |
 | `bot-merge.yml` | Bot merge handling |
