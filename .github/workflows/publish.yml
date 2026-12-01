@@ -722,7 +722,7 @@ jobs:
     # lazycodex publish decision has to cross the job boundary as an output.
     outputs:
       lazycodex_publish_skipped: ${{ steps.check-lazycodex.outputs.skip }}
-    needs: [gate-reuse, preflight-trust, release-metadata, prepare-release-state, publish-platform]
+    needs: [gate-reuse, preflight-trust, release-metadata, prepare-release-state]
     if: >-
       always() &&
       github.repository == 'code-yeongyu/oh-my-openagent' &&
@@ -730,8 +730,7 @@ jobs:
       needs.gate-reuse.result == 'success' &&
       needs.preflight-trust.result == 'success' &&
       needs.release-metadata.result == 'success' &&
-      needs.prepare-release-state.result == 'success' &&
-      (inputs.skip_platform == true || inputs.lazycodex_only == true || needs.publish-platform.result == 'success')
+      needs.prepare-release-state.result == 'success'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1094,35 +1093,15 @@ jobs:
           JOB_SUMMARY_NEXT: Author the notes under [Unreleased] and prepare a fresh release state.
         run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
 
-  publish-platform:
-    needs: [gate-reuse, preflight-trust, release-metadata, prepare-release-state, verify-release-notes]
-    if: >-
-      always() &&
-      github.repository == 'code-yeongyu/oh-my-openagent' &&
-      inputs.prepared_release_sha != '' &&
-      inputs.skip_platform != true &&
-      inputs.lazycodex_only != true &&
-      needs.gate-reuse.result == 'success' &&
-      needs.preflight-trust.result == 'success' &&
-      needs.release-metadata.result == 'success' &&
-      needs.prepare-release-state.result == 'success'
-    uses: ./.github/workflows/publish-platform.yml
-    with:
-      version: ${{ needs.release-metadata.outputs.version }}
-      dist_tag: ${{ needs.release-metadata.outputs.dist_tag }}
-      omo_ai_version: ${{ needs.release-metadata.outputs.omo_ai_version }}
-    secrets: inherit
-
   release:
     runs-on: ubuntu-latest
-    needs: [release-metadata, prepare-release-state, publish-main, publish-platform]
+    needs: [release-metadata, prepare-release-state, publish-main]
     if: >-
       always() &&
       inputs.prepared_release_sha != '' &&
       needs.release-metadata.result == 'success' &&
       needs.prepare-release-state.result == 'success' &&
-      needs.publish-main.result == 'success' &&
-      (inputs.skip_platform == true || inputs.lazycodex_only == true || needs.publish-platform.result == 'success')
+      needs.publish-main.result == 'success'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1409,26 +1388,6 @@ jobs:
             - Attempts the protected `master` mirror update after release.
           JOB_SUMMARY_NEXT: Inspect the first failing release-state, marketplace sync, or GitHub release step.
         run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
-
-  installer-mirror:
-    needs: [release-metadata, release, post-publish-verify]
-    # Last release step: mirror the published assets into R2 behind get.omo.dev, then move the installer
-    # channel. It waits for post-publish-verify so the channel only follows an npm dist-tag that is already
-    # live. A failure leaves the GitHub release and npm untouched and keeps get.omo.dev on the previous
-    # version; re-run installer-mirror.yml for this tag to finish it.
-    if: >-
-      always() &&
-      inputs.prepared_release_sha != '' &&
-      inputs.lazycodex_only != true &&
-      inputs.skip_platform != true &&
-      needs.release.result == 'success' &&
-      needs.post-publish-verify.result == 'success'
-    uses: ./.github/workflows/installer-mirror.yml
-    with:
-      tag: v${{ needs.release-metadata.outputs.version }}
-      channel: ${{ needs.release-metadata.outputs.omo_ai_dist_tag }}
-      dry_run: false
-    secrets: inherit
 
   post-publish-verify:
     runs-on: ubuntu-latest

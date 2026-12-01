@@ -19,25 +19,16 @@ export const BUILD_NODES: BuildNode[] = [
 	{ id: "shared-skills-assets", command: "bun", args: ["run", "build:shared-skills-assets"], deps: ["index"] },
 	{ id: "node-require-shim", command: "bun", args: ["run", "build:node-require-shim"], deps: ["index"] },
 	{ id: "declarations", command: "tsc", args: ["--emitDeclarationOnly"], deps: [] },
-	{ id: "schema", command: "bun", args: ["run", "build:schema"], deps: [] },
-	{ id: "omo-schema", command: "bun", args: ["run", "build:omo-schema"], deps: [] },
 ]
 
 /**
  * A profile names the nodes a consumer actually needs; its dependency closure is added
  * automatically.
  *
- * `omo-native` keeps the two MCP runtime dists the binary embeds. They cannot be left to
- * `ensurePrebuiltNativeInputs`, which builds them only when the artifact is ABSENT: a dist left
- * in the cache clone by an older commit would then be embedded under the new commit's
- * provenance. Everything else this graph emits (the OpenCode plugin bundle, the Codex Light
- * plugin and its components, the CLI, the TUI, schemas, declarations, and the source-tree copy
- * of the Senpi plugin that `build-omo-native.ts` rebuilds for itself) is never read by the
- * binary build.
+ * The former `omo-native` binary profile went away with the compiled-binary release path
+ * (task 21): there is no artifact left that consumes a partial node subset.
  */
-export const BUILD_PROFILES: Record<string, readonly string[]> = {
-	"omo-native": ["lsp-daemon", "ast-grep-mcp"],
-}
+export const BUILD_PROFILES: Record<string, readonly string[]> = {}
 
 export function selectBuildNodes(
 	graph: readonly BuildNode[],

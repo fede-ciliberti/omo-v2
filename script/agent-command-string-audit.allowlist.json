@@ -76,8 +76,6 @@
     "packages/omo-opencode/src/cli/doctor/checks/tools.ts: omo doctor",
     "packages/omo-senpi/plugin/README.md: omo install",
     "packages/senpi-task/changes.md: omo doctor",
-    "script/build-omo-native.ts: omo doctor",
-    "script/install-codex-dev.ts: omo get-local-version",
     "script/qa/codex-marketplace-e2e.sh: =omo",
     "script/verify-omo-ai-payload.mjs: omo doctor"
   ]

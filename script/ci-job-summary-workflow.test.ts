@@ -39,7 +39,6 @@ const workflowExpectations = [
   { path: ".github/workflows/macos-signing-canary.yml", jobs: ["canary"] },
   { path: ".github/workflows/npm-dist-tag-rollback.yml", jobs: ["retag"] },
   { path: ".github/workflows/package-labels.yml", jobs: ["ensure-labels", "label-pull-request", "label-issue"] },
-  { path: ".github/workflows/publish-platform.yml", jobs: ["desktop-engine", "build", "publish", "smoke-linux-arm64"] },
   {
     path: ".github/workflows/publish.yml",
     jobs: [
@@ -66,7 +65,6 @@ const workflowExpectations = [
   { path: ".github/workflows/web-deploy.yml", jobs: ["deploy"] },
   { path: ".github/workflows/get-worker-ci.yml", jobs: ["worker", "install-unix", "install-alpine", "install-windows"] },
   { path: ".github/workflows/get-worker-deploy.yml", jobs: ["deploy"] },
-  { path: ".github/workflows/installer-mirror.yml", jobs: ["mirror"] },
   { path: ".github/workflows/windows-flake-soak.yml", jobs: ["soak"] },
 ] as const satisfies readonly WorkflowExpectation[]
 
@@ -171,15 +169,6 @@ describe("GitHub workflow job summaries", () => {
         expect(hasSummaryWriter(jobSection), `${expectation.path} ${job} must write a job summary`).toBe(true)
       }
     }
-  })
-
-  test("#given a privileged publish summary #when it renders dispatch inputs #then raw inputs are passed through env", () => {
-    const workflow = readFileSync(".github/workflows/publish-platform.yml", "utf8")
-    const summaryStep = sliceWorkflowSectionToEnd(workflow, "      - name: Write job summary")
-
-    expect(summaryStep).toContain("JOB_SUMMARY_DIST_TAG: ${{ inputs.dist_tag || 'latest' }}")
-    expect(summaryStep).toContain("\\`$JOB_SUMMARY_DIST_TAG\\`")
-    expect(summaryStep).not.toContain("`${{ inputs.dist_tag || 'latest' }}`")
   })
 
   test("#given summary inputs #when the shared writer runs #then it emits the Markdown contract GitHub renders", () => {
