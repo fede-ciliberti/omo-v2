@@ -56,7 +56,8 @@ a broken server. User-configured servers are not re-injected.
 
 **Commands.** `registerCommands` adds `/start-work`, `/ulw-execute` and `/stop-continuation`,
 then the packaged project commands that do not collide with a host or project name. It also
-subscribes to `session.idle` and runs the completion transition.
+subscribes to the turn-completion event (`session.execution.succeeded`, with `session.idle`
+as a fallback) and runs the completion transition.
 
 ## Agents
 
@@ -81,7 +82,8 @@ adds exactly one bridge, and it is the **single writer** of `.omo/boulder.json`:
   the built objective, then one `ctx.session.prompt`. On any failure the previous boulder
   state is restored before the error propagates.
 - Stop: clear the goal, interrupt, pause the work.
-- Complete: on `session.idle` for a bridged session, require goal status `complete` **and**
+- Complete: on a turn-completion event (`session.execution.succeeded`, `session.idle`
+  fallback) for a bridged session, require goal status `complete` **and**
   `getPlanChecklist(...).remaining === 0` **and** `isFinalWaveApproved(planPath)`, then
   `completeBoulder` and clear the goal. Otherwise return without touching state.
 

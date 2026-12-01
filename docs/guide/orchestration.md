@@ -16,7 +16,7 @@ flowchart TB
     Bridge -->|"writes .omo/boulder.json,<br/>sets /goal, switches to atlas"| Host
     Host -->|"delegates"| Roster
     Roster -->|"results, checkboxes"| Host
-    Bridge -.->|"session.idle + goal complete"| Host
+    Bridge -.->|"execution succeeded + goal complete"| Host
 ```
 
 ## The native loop
@@ -81,7 +81,8 @@ checkboxes, never from a second parse stored in the state.
 
 ### Completion
 
-On `session.idle` the bridge completes the boulder work and clears the native goal only when
+On a turn-completion event (`session.execution.succeeded`, with `session.idle` as a fallback)
+the bridge completes the boulder work and clears the native goal only when
 all three hold:
 
 1. the native goal reports `complete`;

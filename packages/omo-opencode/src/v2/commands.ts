@@ -36,10 +36,13 @@ import { resolveContentDirs } from "./content-root"
  * the builtin `goal` command and re-prompts the session once. Stopping clears
  * the goal, interrupts the session and pauses the boulder work.
  *
- * Completion is observed from `session.idle`: when the native goal reports
- * `complete` AND every top-level plan checkbox is `[x]` AND the final
- * verification wave approves, the bridge completes the boulder work and clears
- * the goal. An open checkbox means the bridge does nothing.
+ * Completion is observed from the turn-completion event of the running host:
+ * `session.execution.succeeded` on the V2 runtime (which does not emit
+ * `session.idle`), falling back to `session.idle` where the host still
+ * delivers it. When the native goal reports `complete` AND every top-level plan
+ * checkbox is `[x]` AND the final verification wave approves, the bridge
+ * completes the boulder work and clears the goal. An open checkbox means the
+ * bridge does nothing.
  */
 
 // ---------------------------------------------------------------------------
@@ -55,6 +58,13 @@ type BridgeEvent = { readonly type: string; readonly data?: unknown }
 const ATLAS_AGENT = "atlas"
 const GOAL_COMMAND = "goal"
 const GOAL_CLEAR_TEXT = "clear"
+
+/**
+ * Events that mark a finished turn. The V2 runtime emits
+ * `session.execution.succeeded` and never `session.idle`, so both names are
+ * accepted: completion stays idempotent on every successful turn.
+ */
+const COMPLETION_EVENT_TYPES = new Set(["session.execution.succeeded", "session.idle"])
 
 const goalGetDefinition = {
   id: "opencode.goal",
@@ -605,7 +615,7 @@ export async function registerCommands(
     const events: AsyncIterable<BridgeEvent> = ctx.event.subscribe({ signal: controller.signal })
     try {
       for await (const event of events) {
-        if (event.type !== "session.idle") {
+        if (!COMPLETION_EVENT_TYPES.has(event.type)) {
           continue
         }
         const sessionID = readEventSessionId(event)
@@ -642,6 +652,6 @@ function describeError(error: unknown): string {
 
 function readEventSessionId(event: BridgeEvent): string | null {
   const data = asRecord(event.data)
-  const sessionID = data?.sessionID
+  const sessionID = data?.sessionID ?? data?.sessionId
   return typeof sessionID === "string" ? sessionID : null
 }

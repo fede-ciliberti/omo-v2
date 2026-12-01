@@ -27,7 +27,7 @@ other harnesses; those harnesses are out of scope for this codebase. What matter
 | Skill catalog and discovery | OpenCode | Adds three sources through `ctx.skill.transform`, never replacing an existing id | `packages/omo-opencode/src/v2/skills.ts` |
 | Command catalog | OpenCode | Adds the bridge and packaged commands; never overrides a host or project command | `packages/omo-opencode/src/v2/commands.ts` |
 | TUI, sidebar, keymaps | OpenCode | Nothing | `packages/omo-opencode/src/v2/index.ts` |
-| Session persistence, `session.idle` events | OpenCode | Observes `session.idle` to complete boulder work | `packages/omo-opencode/src/v2/commands.ts` |
+| Session persistence, turn-completion events | OpenCode | Observes `session.execution.succeeded` (`session.idle` fallback) to complete boulder work | `packages/omo-opencode/src/v2/commands.ts` |
 
 The rule behind the "nothing" cells: the plugin composes exactly four registers in
 `packages/omo-opencode/src/v2/index.ts` — agents, MCP, skills, commands. If a capability is
@@ -39,7 +39,7 @@ not one of those four, it is not the plugin's.
 | --- | --- | --- |
 | OMC agent roster | Eleven agents (four primary, seven subagent) with their own system prompts and permission rules, registered beside the native `build` and `plan` agents | `packages/omo-opencode/src/v2/agents.ts` |
 | Sisyphus and Atlas doctrines | Long base doctrines composed at request time with a per-model-family overlay through one `session.hook("context")` | `agents/sisyphus-doctrine.ts`, `agents/atlas-doctrine.ts`, `agents/family-overlays.ts`, `agents/atlas-family-overlays.ts`, `agents/doctrine-hook.ts` |
-| Boulder / goal bridge | `/start-work`, `/ulw-execute`, `/stop-continuation`: the single writer of `.omo/boulder.json`, which selects work, sets the native goal, switches to `atlas`, and completes the work on `session.idle` | `packages/omo-opencode/src/v2/commands.ts`, `commands/objective.ts`, `commands/templates.ts`, `packages/boulder-state/src/` |
+| Boulder / goal bridge | `/start-work`, `/ulw-execute`, `/stop-continuation`: the single writer of `.omo/boulder.json`, which selects work, sets the native goal, switches to `atlas`, and completes the work on `session.execution.succeeded` (`session.idle` fallback) | `packages/omo-opencode/src/v2/commands.ts`, `commands/objective.ts`, `commands/templates.ts`, `packages/boulder-state/src/` |
 | Plan-write boundary | `prometheus`: `edit` denied everywhere except `.omo/plans/**`, `subagent` denied | `packages/omo-opencode/src/v2/agents.ts` (`PROMETHEUS_PERMISSIONS`) |
 | Packaged skills | The `.agents/skills` project tree staged to `dist/content/skills` (`work-with-pr`, `opencode-qa`, `hyperplan`, …), plus the `@oh-my-opencode/shared-skills` bundle (`ulw-plan`, `ulw-execute`, `ulw-research`, `review-work`, `git-master`, …) | `packages/omo-opencode/src/v2/skills.ts`, `script/build-content.ts`, `packages/shared-skills/skills` |
 | Packaged commands | `.agents/command` staged to `dist/content/commands` (`hyperplan`, `refactor`, `publish`, `handoff`, …) | `packages/omo-opencode/src/v2/commands.ts`, `.agents/command` |

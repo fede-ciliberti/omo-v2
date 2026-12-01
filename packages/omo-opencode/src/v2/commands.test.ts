@@ -300,7 +300,7 @@ describe("stop-continuation", () => {
 })
 
 describe("completion transition", () => {
-  test("#given the native goal is complete and every checkbox is [x] #when the session goes idle #then the boulder completes and the goal clears", async () => {
+  test("#given the native goal is complete and every checkbox is [x] #when an execution succeeds #then the boulder completes and the goal clears", async () => {
     // given
     const directory = makeTempDirectory()
     const planPath = createPlan(directory, "plan", COMPLETE_PLAN)
@@ -315,7 +315,7 @@ describe("completion transition", () => {
     state.goalPayload = { status: "complete" }
 
     // when
-    stream.push({ type: "session.idle", data: { sessionID: "ses_idle" } })
+    stream.push({ type: "session.execution.succeeded", data: { sessionID: "ses_idle" } })
 
     // then
     await waitFor(() => calls.command.some((call) => call.text === "clear"), "goal clear")
@@ -327,7 +327,7 @@ describe("completion transition", () => {
     await cleanup()
   })
 
-  test("#given one checkbox is still open #when the session goes idle with a complete goal #then nothing completes or clears", async () => {
+  test("#given one checkbox is still open #when an execution succeeds with a complete goal #then nothing completes or clears", async () => {
     // given
     const directory = makeTempDirectory()
     const planPath = createPlan(directory, "plan", OPEN_PLAN)
@@ -342,7 +342,7 @@ describe("completion transition", () => {
     state.goalPayload = { status: "complete" }
 
     // when
-    stream.push({ type: "session.idle", data: { sessionID: "ses_open" } })
+    stream.push({ type: "session.execution.succeeded", data: { sessionID: "ses_open" } })
 
     // then
     await waitFor(() => calls.goalGet.length > 0, "goal read")
@@ -351,6 +351,57 @@ describe("completion transition", () => {
     const boulder = readBoulderState(directory)
     const work = Object.values(boulder?.works ?? {}).find((candidate) => candidate.active_plan === planPath)
     expect(work?.status).toBe("active")
+
+    await cleanup()
+  })
+
+  test("#given a host that still emits session.idle #when the session goes idle with a complete goal #then the boulder still completes", async () => {
+    // given
+    const directory = makeTempDirectory()
+    const planPath = createPlan(directory, "plan", COMPLETE_PLAN)
+    const stream = createEventStream()
+    const { ctx, commands, calls, state } = makeContext(directory, stream)
+    const cleanup = await registerCommands(ctx as never)
+    await commands.get("start-work")?.execute({
+      sessionID: "ses_legacy_idle",
+      prompt: { text: "plan" },
+      delivery: "queue",
+    })
+    state.goalPayload = { status: "complete" }
+
+    // when
+    stream.push({ type: "session.idle", data: { sessionID: "ses_legacy_idle" } })
+
+    // then
+    await waitFor(() => calls.command.some((call) => call.text === "clear"), "goal clear")
+    const boulder = readBoulderState(directory)
+    const work = Object.values(boulder?.works ?? {}).find((candidate) => candidate.active_plan === planPath)
+    expect(work?.status).toBe("completed")
+
+    await cleanup()
+  })
+
+  test("#given an unrelated session event #when it arrives with a complete goal #then the bridge stays a no-op", async () => {
+    // given
+    const directory = makeTempDirectory()
+    createPlan(directory, "plan", COMPLETE_PLAN)
+    const stream = createEventStream()
+    const { ctx, commands, calls, state } = makeContext(directory, stream)
+    const cleanup = await registerCommands(ctx as never)
+    await commands.get("start-work")?.execute({
+      sessionID: "ses_started",
+      prompt: { text: "plan" },
+      delivery: "queue",
+    })
+    state.goalPayload = { status: "complete" }
+
+    // when
+    stream.push({ type: "session.execution.started", data: { sessionID: "ses_started" } })
+
+    // then
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(calls.goalGet).toHaveLength(0)
+    expect(calls.command.some((call) => call.text === "clear")).toBe(false)
 
     await cleanup()
   })

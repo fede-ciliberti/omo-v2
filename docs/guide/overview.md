@@ -41,7 +41,8 @@ Plugin         →  OMC agents (sisyphus default), skills, commands, MCP servers
    (`{ action, resource, effect }`), so an agent that should not edit cannot edit.
 5. **The bridge carries work across sessions.** `/start-work` and `/ulw-execute` record the
    work in `.omo/boulder.json`, set the native goal from the plan, and switch the session to
-   `atlas`. On `session.idle`, when the goal is complete and every plan checkbox is ticked,
+   `atlas`. On a turn-completion event (`session.execution.succeeded`), when the goal is complete
+   and every plan checkbox is ticked,
    the bridge clears the goal and completes the boulder work.
 
 ## The agent roster

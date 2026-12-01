@@ -165,7 +165,8 @@ builtin set and never rewrites the host's `mcp` map.
 - they set the native goal from the plan checklist;
 - they switch the session agent to `atlas`;
 - they prompt once;
-- on `session.idle`, they complete the work and clear the goal when the goal is complete,
+- on turn completion (`session.execution.succeeded`, `session.idle` fallback), they complete
+  the work and clear the goal when the goal is complete,
   every top-level checkbox is `[x]`, and the final verification wave approved.
 
 `/stop-continuation` clears the goal, interrupts the session and marks the work `paused`.

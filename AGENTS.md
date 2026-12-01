@@ -50,7 +50,8 @@ setup(ctx)
   ├─→ registerMcp(ctx)        # ctx.mcp.transform: websearch, context7, grep_app, lsp
   ├─→ registerSkills(ctx)     # ctx.skill.transform: user tree, project .agents, shared bundle
   └─→ registerCommands(ctx)   # ctx.command.transform: bridge + packaged commands
-                              # + ctx.event.subscribe: session.idle completion watcher
+                              # + ctx.event.subscribe: turn-completion watcher
+                              #   (session.execution.succeeded, session.idle fallback)
 ```
 
 Every register runs inside its own `try/catch`; one failure is logged and the others still
@@ -115,7 +116,8 @@ continuation engine.
   the plan, then prompt the session once. Arguments: plan name, `--worktree <path>`,
   `--make-pr`, `--ship`.
 - `/stop-continuation` clears the native goal, interrupts the session and pauses the work.
-- `session.idle` → completion: only when the goal status is `complete` **and** every top-level
+- turn completion (`session.execution.succeeded`, or `session.idle` where the host still emits
+  it) → completion: only when the goal status is `complete` **and** every top-level
   plan checkbox is `[x]` **and** the final verification wave is approved does the bridge call
   `completeBoulder` and clear the goal. Anything else is a no-op.
 
