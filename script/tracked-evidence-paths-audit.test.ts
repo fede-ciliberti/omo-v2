@@ -66,7 +66,6 @@ describe("tracked evidence paths audit", () => {
       "local-ignore/qa-evidence/20260819-senpi/log.txt",
       ".omo/rules/test-discipline.md",
       ".omo/fixtures/releases.json",
-      "packages/omo-codex/plugin/components/lazycodex-executor-verify/test/codex-hook.test.ts",
       "script/qa/web-terminal-visual-qa.mjs",
     ]
 
