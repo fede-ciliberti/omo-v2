@@ -11,17 +11,17 @@ Each run writes these files under the chosen evidence directory:
 - `terminal-ansi.txt`: the redacted raw pty byte stream, for debugging.
 - `metadata.json`: connector, color path, source, interaction, output paths, and cleanup receipt.
 
-The PR should cite `metadata.json` and attach `terminal.png` for OpenCode/Codex TUI proof. For PR-body image hosting, use GitHub user attachments as documented in [docs/reference/github-attachment-upload.md](github-attachment-upload.md); do not commit temporary PNGs, use releases, or use external image hosts.
+The PR should cite `metadata.json` and attach `terminal.png` for OpenCode TUI proof. For PR-body image hosting, use GitHub user attachments as documented in [docs/reference/github-attachment-upload.md](github-attachment-upload.md); do not commit temporary PNGs, use releases, or use external image hosts.
 
 ## Live Capture (default)
 
 ```bash
 node script/qa/web-terminal-visual-qa.mjs \
-  --title "Codex TUI QA" \
-  --command "codex --help" \
-  --source-label "codex help smoke" \
+  --title "OpenCode TUI QA" \
+  --command "opencode --help" \
+  --source-label "opencode help smoke" \
   --cwd "$PWD" \
-  --evidence-dir .omo/evidence/run/codex-web-terminal
+  --evidence-dir .omo/evidence/run/opencode-web-terminal
 ```
 
 Drive an interactive TUI by scripting keystrokes with repeatable `--input`, applied in order through the browser terminal. Literal text is typed; `{Enter}`, `{Tab}`, `{Escape}`, `{ArrowDown}`, `{Ctrl+C}` and similar tokens are pressed as keys:
@@ -40,8 +40,8 @@ Add exact local values with `--redact <literal>` and project-specific patterns w
 
 ```bash
 node script/qa/web-terminal-visual-qa.mjs \
-  --title "Codex TUI QA" --command "codex --help" \
-  --evidence-dir .omo/evidence/run/codex-web-terminal \
+  --title "OpenCode TUI QA" --command "opencode --help" \
+  --evidence-dir .omo/evidence/run/opencode-web-terminal \
   --redact "$LOCAL_TOKEN" \
   --redact-regex 'session_[A-Za-z0-9]+'
 ```

@@ -1,33 +1,39 @@
-# Model Capabilities Maintenance
+# Model capabilities maintenance
 
-This project treats model capability resolution as a layered system:
+Model capability resolution is layered:
 
-1. runtime metadata from connected providers
-2. `models.dev` bundled/runtime snapshot data
-3. explicit compatibility aliases
-4. heuristic fallback as the last resort
+1. runtime metadata from connected providers;
+2. the bundled `models.dev` snapshot
+   (`packages/model-core/src/model-capabilities/bundled-snapshot.ts`);
+3. explicit compatibility aliases (`packages/model-core/src/model-capability-aliases.ts`);
+4. heuristics as the last resort.
 
-## Internal policy
+## Policy
 
-- Built-in OmO agent/category requirement models must use canonical model IDs.
-- Aliases exist only to preserve compatibility with historical OmO names or provider-specific decorations.
-- New decorated names like `-high`, `-low`, or `-thinking` should not be added to built-in requirements when a canonical model ID plus structured settings can express the same thing.
-- If a provider or config input still uses an alias, normalize it at the edge and continue internally with the canonical ID.
+- Requirement model ids must be canonical. Decorated names (`-high`, `-low`, `-thinking`) are
+  not added where a canonical id plus structured settings express the same thing.
+- Aliases exist only for compatibility with historical names or provider-specific
+  decorations. Normalise at the edge, then continue with the canonical id internally.
 
-## When adding an alias
+## Adding an alias
 
-- Add the alias rule to `packages/model-core/src/model-capability-aliases.ts`.
-- Include a rationale for why the alias exists.
-- Add or update tests so the alias is covered explicitly.
-- Ensure the alias canonical target exists in the bundled `models.dev` snapshot.
+1. Add the rule to `packages/model-core/src/model-capability-aliases.ts`.
+2. Record why the alias exists.
+3. Add or update a test that covers it.
+4. Confirm the alias target exists in the bundled snapshot.
 
 ## Guardrails
 
-`bun run test:model-capabilities` enforces the following invariants:
+The model-core test suite enforces the invariants:
 
-- exact alias targets must exist in the bundled snapshot
-- exact alias keys must not silently become canonical `models.dev` IDs
-- pattern aliases must not rewrite canonical snapshot IDs
-- built-in requirement models must stay canonical and snapshot-backed
+```bash
+bun test packages/model-core
+```
 
-The scheduled `refresh-model-capabilities` workflow runs these guardrails before opening an automated snapshot refresh PR.
+- exact alias targets must exist in the bundled snapshot;
+- exact alias keys must not silently become canonical `models.dev` ids;
+- pattern aliases must not rewrite canonical snapshot ids;
+- requirement models must stay canonical and snapshot-backed.
+
+The scheduled `refresh-model-capabilities` workflow runs the same suite before opening an
+automated snapshot refresh PR.

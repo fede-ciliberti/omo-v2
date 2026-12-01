@@ -1,74 +1,94 @@
-# Release Process
+# Release process
 
-This reference records release gates that are not covered by CI alone.
+Releases are published by GitHub Actions. Nothing is published by hand.
 
-## Standard Release Gates
+## The gates
 
-Before publishing a release, maintainers verify:
+| Workflow | Job | What it proves |
+| --- | --- | --- |
+| `ci.yml` | `ci-mode` | Classifies the change so the expensive jobs only run when they matter |
+| `ci.yml` | `block-master-pr` | Pull requests target `dev`; `master` is merge-only |
+| `ci.yml` | `test` | `bun test` |
+| `ci.yml` | `typecheck` | `bun run typecheck` (`tsgo` across root, script and every workspace package) |
+| `ci.yml` | `build` | `bun run build` produces the plugin bundle and the staged content |
+| `ci.yml` | `draft-release` | Keeps the next release draft current on `dev` |
 
-- The workflow calculates the release version, stamps package metadata on a release-state branch, opens and merges the release-state PR, then republishes from the prepared SHA.
-- Targeted tests for changed code pass.
-- `bun run typecheck` passes.
-- User-facing documentation covers new public behavior.
-- Known issues are documented before the release notes are finalized.
+A red required check is a merge blocker. It is fixed, never bypassed: no `--admin`, no
+skipped test, no retry loop, no platform exclusion.
 
-CI green is required for release readiness, but CI does not replace manual verification for bugs whose reproducer depends on timing, providers, models, or external OpenCode behavior.
+## What a release publishes
 
-The `/publish` command accepts `patch`, `minor`, `major`, or an explicit semantic version such as `5.0.0-beta.9`. Bump selectors preserve the stable release flow. Explicit versions are passed to the workflow's `version` input unchanged, so prerelease channels do not fall back to the latest stable package. The command records the workflow URL returned by the dispatch and monitors that exact run ID; a latest-run lookup is not release ownership.
+| Artifact | Detail |
+| --- | --- |
+| npm `oh-my-opencode` | The plugin package (`exports["."].import` → `dist/index.js`) |
+| npm `oh-my-openagent` | The same package under its second published name |
+| GitHub release | Tagged, with the release notes generated from the changelog |
 
-For the `omo-ai` package (OmO Native), see the [omo-ai publishing runbook](./omo-ai-publishing.md): the version-derived channel (stable on `latest`, prereleases on `beta`), the Trusted Publisher merge gate, and the release checklist.
+There are no platform launcher packages, no compiled binaries, no secondary package channels
+and no marketplace sync. The plugin is one npm package (published under two names) that the
+host imports.
 
-## Resuming a Failed Publish
+## Publishing
 
-For a transient failure, retry only the failed jobs and their dependencies:
+`publish.yml` is dispatched manually with a bump selector (`patch`, `minor`, `major`) or an
+explicit semantic version. Its jobs:
+
+1. `gate-reuse` — reuse the CI result for the exact commit instead of re-running it.
+2. `preflight-trust` — verify the workspace packages are trusted before any publish token is
+   used.
+3. `release-metadata` — resolve the version and the tag.
+4. `prepare-release-state` — stamp the release state, idempotently. An existing
+   `release: v<version>` commit or `v<version>` tag is reused rather than recreated.
+5. `dispatch-provenance-safe-publish` — tag the prepared source and dispatch the publishing
+   run. It fails closed when a tag already points at a different SHA.
+6. `publish-main` — publish `oh-my-opencode` and `oh-my-openagent` to npm with provenance,
+   each gated by an "already published" probe so a rerun is safe.
+7. `verify-release-notes` — confirm the notes match the changelog.
+8. `release` — create the GitHub release.
+
+The workflow uses two dispatches: the first prepares and tags, the second publishes from the
+exact prepared SHA.
+
+## Resuming a failed publish
 
 ```bash
 gh run rerun --failed <run-id>
 ```
 
-A rerun keeps the original workflow revision, dispatch SHA, and inputs. Use a fresh dispatch instead when the correction must change any of those values, such as a workflow or source fix merged after the failed run, an incorrect version or bump, or different `skip_platform` or `publish_lazycodex` inputs. Keep the exact run ID returned by each dispatch; do not infer ownership from whichever publish run is newest. Before a release-state commit or tag exists, a fresh dispatch is also the clean recovery when replacing the failed attempt because no durable release identity exists yet. Do not pass `prepared_release_sha`; that input is internal to the workflow's second dispatch.
+A rerun keeps the original revision, dispatch SHA and inputs. Use a fresh dispatch instead
+when the correction has to change any of those (a workflow fix, a wrong version, different
+inputs) and no durable release identity exists yet. Once a `release: v<version>` commit, a
+`v<version>` tag or an npm publication exists, resume the existing attempt: the idempotency
+guards above are what make that safe.
 
-For example, a new explicit-version attempt is dispatched from `dev` with all intended public inputs:
+Keep the run id each dispatch returns; do not infer ownership from the newest run.
 
-```bash
-gh workflow run publish.yml --ref dev \
-  -f bump=patch \
-  -f version=<version> \
-  -f skip_platform=false \
-  -f publish_lazycodex=true
-```
+## Integration policy
 
-A failure before release state exists may still be rerun when it is purely transient and the original SHA and inputs remain correct. Once the workflow has created a `release: v<version>` commit, a `v<version>` tag, or any npm publication, resume the existing attempt rather than starting another one. The existing run is safe to resume because `publish.yml` has these explicit idempotency guards:
+- Work lands on `dev`. Pull requests target `dev`; `master` is merge-only and receives
+  releases.
+- **Merge commits only.** Squash and rebase merges are disabled for this repository; a
+  merge commit preserves the branch history the release notes are generated from.
+- Documentation that has no runtime effect may land directly on the trunk. Code, tests,
+  scripts and agent-facing rules go through a pull request.
 
-- `prepare-release-state` / `Prepare and merge release state before publishing` returns the SHA from an existing `refs/tags/v${VERSION}` tag, or reuses an existing `release: v${VERSION}` commit on the base branch, before attempting to stamp another release.
-- `dispatch-provenance-safe-publish` / `Tag prepared source and dispatch provenance-safe publish` reuses an existing tag only when it resolves to the prepared release SHA. It fails closed when the tag points to any other SHA.
-- `publish-platform` delegates platform publication to `publish-platform.yml`, whose `Check if already published` steps probe both platform package families and skip versions already present in npm.
-- `publish-main` / `Check if already published`, `Check if oh-my-openagent already published`, and `Check if lazycodex-ai already published` probe npm and gate each corresponding publish step with the probe's `skip` output.
-- `release-metadata` / `Calculate omo-ai metadata` exposes `already_published`; `publish-main` gates the omo-ai build and `Publish omo-ai` step when that immutable version already exists.
-- `release` / `Sync LazyCodex Codex marketplace` checks the staged marketplace payload with `git diff --cached --quiet` and does not commit or push when it is unchanged. `Create LazyCodex GitHub release` and `Create GitHub release` likewise view an existing release before creating one.
+## Versioning
 
-The workflow uses two dispatches. The first run has an empty `prepared_release_sha`; it runs the gates, prepares or reuses release state, creates or validates the tag, and dispatches a second run from that tag. The second run carries the exact prepared SHA in `prepared_release_sha`; only this run can execute `publish-platform`, `publish-main`, and `release`.
+Semantic versioning. The version in `package.json` is set by the publish workflow, never by
+hand. A prerelease version publishes under its own dist-tag so it never takes over `latest`.
 
-The release-binary asset lane (compiled `omo` binaries attached to the GitHub release) is idempotent across reruns. Its build steps run unconditionally with respect to the npm already-published skips - they are gated only by a release-asset existence probe - so a rerun rebuilds the binaries even when npm publication is skipped. The release job uploads with `gh release upload --clobber`, then re-downloads every asset and re-verifies its SHA256 before declaring success, and it fails the release job unless exactly 13 assets (12 binaries plus `SHA256SUMS`) verify. Because that verification is unconditional, `skip_platform=true` is valid only for a rerun whose earlier attempt already uploaded the assets; a `skip_platform=true` run with no prior assets fails closed instead of shipping an assetless release.
+## Post-fix verification
 
-Rerun the run that owns the failed work:
+Race-condition and concurrency fixes need one more step than a green CI: the fix must be
+re-run against the reporter's reproducer before the issue closes.
 
-- If preparation, tagging, or the provenance-safe follow-up dispatch failed, rerun the first run's ID.
-- If a platform package, wrapper package, omo-ai publication, marketplace sync, or GitHub release failed, rerun the second, prepared-SHA run's ID. Rerunning the first run would target the dispatcher, not the failed publishing jobs.
+- [ ] The reporter (or a maintainer, if the reporter is unavailable) re-runs the documented
+      reproducer against the fix commit.
+- [ ] The result is recorded in the issue thread as `Repro retested: PASS/FAIL on <SHA>`.
+- [ ] If the repro is environmental (a specific OS, provider or model), it is attempted in
+      the matching environment.
+- [ ] If the repro cannot be obtained, that is said in the issue close **and** in the
+      release notes as `Fix unverified end-to-end`.
 
-Never hand-publish an npm package or hand-create or move a release tag to work around a failed run. Never use `--admin`, disable required checks, or otherwise bypass a red check. Fix the failed gate, then use the appropriate rerun or fresh dispatch path above.
-
-## Post-Fix Repro Verification
-
-Race-condition and concurrency fixes must include reporter-verified repro confirmation before the originating issue is closed. CI green is necessary but not sufficient for this class of fix.
-
-### Checklist
-
-- [ ] Original issue reporter (or maintainer if reporter unavailable) re-runs the documented reproducer against the fix commit.
-- [ ] Re-run result documented in the issue thread as "Repro retested: PASS/FAIL on commit <SHA>".
-- [ ] If repro is environmental (specific OS, model, provider), repro is attempted in matching environment.
-- [ ] If repro cannot be obtained, this is explicitly noted in the issue close comment AND recorded in release notes as "Fix unverified end-to-end".
-
-### Rationale
-
-Race-condition fixes that pass CI but were never retested against the original reproducer have historically regressed in production. Issues #4006, #3996, #3962 are recent examples where reporter confirmation was sparse. Issue #4012 (the prompt-async-gate motivating bug) had detailed reporter analysis that drove the eventual fix, and that level of post-fix verification should be the norm for this class.
+A timing fix that passes CI but was never retested has historically regressed. CI green is
+necessary, not sufficient.

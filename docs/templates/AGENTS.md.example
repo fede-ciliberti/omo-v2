@@ -1,14 +1,14 @@
 # AGENTS.md
 
-This project uses Oh My OpenAgent with OpenCode. Read this file before planning
-or changing files.
+This project uses the oh-my-opencode plugin with OpenCode. Read this file before
+planning or changing files.
 
 ## Orchestrator Contract
 
 - Start by identifying the real user goal and the smallest observable result
   that satisfies it.
-- Delegate independent search, implementation, and verification work to
-  background agents when the task has separable parts.
+- Delegate independent search, implementation, and verification work through the
+  native `subagent` tool when the task has separable parts.
 - Keep direct edits focused on work that does not need specialist context.
 - Verify worker results yourself before using them as evidence.
 
@@ -16,9 +16,11 @@ or changing files.
 
 - Use `explore` for fast codebase search, policy lookup, and path discovery.
 - Use `librarian` for docs, external references, and examples from other repos.
-- Use `task(category: "architect")` for architecture review, risk checks, and debugging analysis.
-- Use a category task for execution work that needs file edits.
-- Use `/ulw-plan` for plans that need user approval before implementation.
+- Use `oracle` for architecture review, risk checks, and debugging analysis.
+- Use `metis` to surface ambiguity before a plan, and `momus` to review a plan
+  once it is written.
+- Use `prometheus` (or the native plan agent) when a plan needs approval before
+  implementation, then `/ulw-execute` to work it.
 
 ## Calling Conventions
 
@@ -26,7 +28,8 @@ or changing files.
   commands to inspect.
 - Ask read-only agents for findings with file paths and evidence, not edits.
 - Ask implementation agents to include the verification commands they ran.
-- Retrieve background output before marking a delegated task complete.
+- Continue a child through its returned session id instead of restarting it.
+- Treat a worker's "done" as a claim until you have verified it yourself.
 
 ## Instruction Phrasing
 

@@ -109,7 +109,7 @@ describe("CI fast-path classifier", () => {
       name: "web-only pull request",
       event: "pull_request",
       message: "feat(web): update landing page",
-      paths: ["packages/web/app/page.tsx", "docs/guide/install.md"],
+      paths: ["packages/web/app/page.tsx", "docs/guide/installation.md"],
       expected: { generatedReleasePush: false, webOnly: true, runHeavy: false },
     },
     {
