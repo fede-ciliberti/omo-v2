@@ -71,7 +71,8 @@ compose. The returned disposer runs the per-register cleanups in reverse registr
 ## Agents and permissions
 
 The OMC roster is registered by upserting each definition into the native agent catalog. The
-native `build` and `plan` agents are never touched and stay primary and visible.
+native `build` and `plan` agents keep their own mode (`primary`), permissions, paths and model:
+the plugin only hides them from the agent switcher, and `sisyphus` stays the default agent.
 
 | Agent | Mode | Role |
 | --- | --- | --- |

@@ -176,7 +176,7 @@ describe("registerAgents doctrine wiring", () => {
     expect(Object.keys(input.options)).toHaveLength(0)
   })
 
-  test("#given the native build and plan agents #when agents register #then they stay primary and visible", async () => {
+  test("#given the native build and plan agents #when agents register #then they stay primary but are hidden from the switcher", async () => {
     // given
     const { ctx, agents } = makeContext([
       { id: "build", name: "build", mode: "primary", hidden: false },
@@ -187,10 +187,12 @@ describe("registerAgents doctrine wiring", () => {
     await registerAgents(ctx as never)
 
     // then
+    // Hiding is intentional and hide-only: the native agents keep their native mode (and with
+    // it their native permissions, paths and model); only the switcher entry disappears.
     expect(agents.get("build")?.mode).toBe("primary")
-    expect(agents.get("build")?.hidden).toBe(false)
+    expect(agents.get("build")?.hidden).toBe(true)
     expect(agents.get("plan")?.mode).toBe("primary")
-    expect(agents.get("plan")?.hidden).toBe(false)
+    expect(agents.get("plan")?.hidden).toBe(true)
   })
 
   test("#given a registered plugin #when the cleanup runs #then the doctrine hook is disposed", async () => {

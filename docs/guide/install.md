@@ -46,7 +46,7 @@ Two details cover the rest of the config:
 
 | Surface | What the host gets |
 | --- | --- |
-| Agents | The OMC roster (`sisyphus` becomes the default agent) beside the untouched native `build` and `plan` agents |
+| Agents | The OMC roster (`sisyphus` becomes the default agent) beside the native `build` and `plan` agents, which stay `primary` but are hidden from the switcher |
 | Skills | The project `.agents/skills` tree, the packaged copy in `dist/content/skills`, and the shared bundle from `@oh-my-opencode/shared-skills` |
 | MCP servers | `websearch`, `context7`, `grep_app` and a local stdio `lsp` |
 | Commands | The boulder bridge (`/start-work`, `/ulw-execute`, `/stop-continuation`) plus the packaged commands in `.agents/command` |
@@ -56,10 +56,10 @@ native primitive is replaced.
 
 ## Verify the install
 
-1. **The roster is visible.** List the available agents. The native `build` and `plan` agents
-   must still be there, with `sisyphus`, `hephaestus`, `prometheus`, `atlas`, `oracle`,
-   `librarian`, `explore`, `multimodal-looker`, `metis`, `momus` and `sisyphus-junior` beside
-   them.
+1. **The roster resolves.** List the available agents. The native `build` and `plan` agents are
+   still registered (as `primary`) but are hidden from the switcher, with `sisyphus`,
+   `hephaestus`, `prometheus`, `atlas`, `oracle`, `librarian`, `explore`, `multimodal-looker`,
+   `metis`, `momus` and `sisyphus-junior` beside them.
 2. **A skill resolves.** Ask the agent to load a packaged skill by name (for example
    `ulw-plan`); the packaged set is registered on every catalog build, so it resolves and
    loads. If it does not, confirm the plugin loaded at all (step 1) and that

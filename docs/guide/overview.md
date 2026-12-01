@@ -62,7 +62,8 @@ Plugin         →  OMC agents (sisyphus default), skills, commands, MCP servers
 | `momus` | subagent | Reviews a plan for clarity, verifiability and completeness |
 | `sisyphus-junior` | subagent | Focused executor with the same discipline and no delegation |
 
-The native `build` and `plan` agents stay untouched, primary and visible.
+The native `build` and `plan` agents keep their native mode (`primary`), permissions and model;
+the plugin only hides them from the agent switcher, with `sisyphus` as the default.
 
 ## Skills and commands
 
