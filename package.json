@@ -18,18 +18,11 @@
     "THIRD-PARTY-NOTICES.md",
     "dist",
     "dist/content",
-    "script/qa/strip-ansi.mjs",
-    "script/qa/web-terminal-redaction.d.mts",
-    "script/qa/web-terminal-redaction.mjs",
-    "script/qa/web-terminal-visual-qa.mjs",
-    "script/qa/xterm-live-terminal.mjs",
-    "docs/reference/github-attachment-upload.md",
-    "docs/reference/web-terminal-visual-qa.md",
     ".agents/command",
     ".agents/skills",
-    "packages/lsp-tools-mcp/package.json",
     "packages/lsp-core/package.json",
     "packages/lsp-core/src",
+    "packages/lsp-tools-mcp/package.json",
     "packages/lsp-tools-mcp/dist",
     "packages/shared-skills/package.json",
     "packages/shared-skills/index.mjs",
@@ -41,9 +34,7 @@
     ".": {
       "types": "./dist/v2/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./server": "./dist/index.js",
-    "./schema.json": "./dist/oh-my-opencode.schema.json"
+    }
   },
   "scripts": {
     "build": "bun run script/build.ts",
@@ -55,15 +46,10 @@
     "clean": "rm -rf dist",
     "prepack": "bun run build:materialize-frontend",
     "prepare": "bun run build",
-    "test:model-capabilities": "bun test --timeout 20000 packages/model-core/src/model-capability-aliases.test.ts packages/model-core/src/model-capability-guardrails.test.ts packages/model-core/src/model-capabilities.test.ts --bail",
     "typecheck": "tsgo --noEmit && bun run typecheck:script && bun run typecheck:packages",
     "typecheck:packages": "tsgo --noEmit -p packages/utils/tsconfig.json && tsgo --noEmit -p packages/model-core/tsconfig.json && tsgo --noEmit -p packages/boulder-state/tsconfig.json && tsgo --noEmit -p packages/lsp-core/tsconfig.json && tsgo --noEmit -p packages/mcp-stdio-core/tsconfig.json && tsgo --noEmit -p packages/omo-opencode/tsconfig.json",
     "typecheck:script": "tsgo --noEmit -p script/tsconfig.json",
-    "test": "bun test --timeout 20000",
-    "changelog:section": "bun script/changelog-section.ts",
-    "gate:v1-imports": "bash scripts/gate-v1-imports.sh",
-    "gate:any": "bash scripts/gate-any.sh",
-    "gate:deps": "bash scripts/gate-deps.sh"
+    "test": "bun test --timeout 20000"
   },
   "keywords": [
     "opencode",
@@ -90,7 +76,6 @@
   },
   "devDependencies": {
     "@clack/prompts": "^1.8.1",
-    "@code-yeongyu/senpi": "2026.9.29-5",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@oh-my-opencode/boulder-state": "workspace:*",
     "@oh-my-opencode/lsp-core": "workspace:*",

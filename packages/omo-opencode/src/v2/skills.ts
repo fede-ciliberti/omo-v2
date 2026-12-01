@@ -9,7 +9,7 @@ import { resolveContentDirs } from "./content-root"
 /**
  * [OMC] v2 skills-location fallback (task 14b).
  *
- * V2 (2.0.20) scans skills from `~/.agents/skills`, `~/.claude/skills` and the
+ * V2 (2.1.3) scans skills from `~/.agents/skills`, `~/.claude/skills` and the
  * project `.agents/skills` — but NOT `~/.config/opencode/skills`, the location
  * of the 11 OCS production skills (`enowx-rag`, `frontend-ui-ux`,
  * `impeccable`, `impeccable-style`, `ocs-*`…). Without a fallback those 11

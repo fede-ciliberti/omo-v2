@@ -12,7 +12,7 @@ import type { Plugin } from "@opencode/plugin"
  *   programmatically by the plugin → V2 `ctx.mcp.transform(editor =>
  *   editor.set(name, ServerConfig))`.
  *
- * Config-shape migration (V1 → V2, verified against the installed 2.0.20
+ * Config-shape migration (V1 → V2, verified against the installed 2.1.3
  * `@opencode/schema` — `dist/mcp.d.ts`):
  *
  *   - `enabled: boolean`  →  `disabled?: boolean` (inverted; absent = enabled)

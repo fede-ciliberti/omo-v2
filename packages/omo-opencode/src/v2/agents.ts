@@ -7,7 +7,7 @@ import { SISYPHUS_DOCTRINE_BASE } from "./agents/sisyphus-doctrine"
  * [OMC] v2 agents port (task 12).
  *
  * Ports the OMC builtin agent definitions from the V1 `src/agents/` tree to the
- * @opencode/plugin@2.0.20 agent domain.
+ * @opencode/plugin@2.1.3 agent domain.
  *
  * V1 → V2 schema mapping (source of truth: `@opencode/schema/agent` `Agent.Info`):
  *
