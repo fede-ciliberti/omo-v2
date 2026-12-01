@@ -61,7 +61,6 @@
     "typecheck:script": "tsgo --noEmit -p script/tsconfig.json",
     "test": "bun test --timeout 20000",
     "changelog:section": "bun script/changelog-section.ts",
-    "test:fast": "bun run script/test-fast.ts",
     "gate:v1-imports": "bash scripts/gate-v1-imports.sh",
     "gate:any": "bash scripts/gate-any.sh",
     "gate:deps": "bash scripts/gate-deps.sh"

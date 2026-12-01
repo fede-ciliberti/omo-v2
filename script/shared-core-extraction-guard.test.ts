@@ -5,25 +5,9 @@ import { describe, expect, test } from "bun:test"
 const corePackages = [
   "packages/utils",
   "packages/model-core",
-  "packages/omo-config-core",
-  "packages/delegate-core",
-  "packages/prompts-core",
-  "packages/rules-engine",
-  "packages/agents-md-core",
   "packages/lsp-core",
   "packages/mcp-stdio-core",
-  "packages/mcp-client-core",
-  "packages/comment-checker-core",
-  "packages/hashline-core",
-  "packages/tmux-core",
-  "packages/team-core",
-  "packages/openclaw-core",
   "packages/boulder-state",
-  "packages/isolation-core",
-  "packages/memory-core",
-  "packages/telemetry-core",
-  "packages/claude-code-compat-core",
-  "packages/skills-loader-core",
 ] as const
 
 type ForbiddenSourcePattern = {
@@ -33,12 +17,6 @@ type ForbiddenSourcePattern = {
 
 const forbiddenSourcePatterns: readonly ForbiddenSourcePattern[] = [
   { pattern: /@opencode-ai\// },
-  { pattern: /@code-yeongyu\/senpi/ },
-  { pattern: /packages\/omo-codex\/plugin/ },
-  { pattern: /packages\/omo-senpi\/plugin/ },
-  { pattern: /@earendil-works\/pi-/ },
-  { pattern: /@mariozechner\/pi-/ },
-  { pattern: /plugin\/components/ },
   {
     pattern: /\b(?:SessionStart|UserPromptSubmit|PreToolUse|PostToolUse|PostCompact|Stop|SubagentStop)\b/,
     allowPackagePaths: ["packages/claude-code-compat-core"],
@@ -109,7 +87,7 @@ describe("shared core extraction guardrails", () => {
     const offenders: string[] = []
     for (const file of packageJsonFiles) {
       const manifest = await readFile(file, "utf8")
-      if (manifest.includes("@opencode-ai/") || manifest.includes("@oh-my-opencode/omo-codex")) {
+      if (manifest.includes("@opencode-ai/")) {
         offenders.push(toPosixPath(relative(process.cwd(), file)))
       }
     }

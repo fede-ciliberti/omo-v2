@@ -69,14 +69,14 @@ describe("root test CI partition", () => {
   test("#given global zauc mocks #when Windows root tests are partitioned #then omo-opencode stays in one process", () => {
     const job = rootTestJob()
 
-    expect(job).toContain("bun test --timeout 20000 packages/omo-opencode packages/memory-core")
+    expect(job).toContain("bun test --timeout 20000 packages/omo-opencode packages/model-core")
     expect(job).toContain(
       '-TestArguments @("--config=bunfig.win2.parallel.toml", "test", "--parallel")',
     )
     expect(existsSync(win2ConfigPath)).toBe(true)
     expect(existsSync(win2ParallelConfigPath)).toBe(true)
     expect(quotedPatterns(readFileSync(win2ConfigPath, "utf8"))).toContain("packages/omo-opencode/**")
-    expect(quotedPatterns(readFileSync(win2ConfigPath, "utf8"))).toContain("packages/memory-core/**")
+    expect(quotedPatterns(readFileSync(win2ConfigPath, "utf8"))).toContain("packages/model-core/**")
   })
 
   test("#given the shared quarantine module #when a parallel leg is rendered #then its serial command lists exactly those files", () => {

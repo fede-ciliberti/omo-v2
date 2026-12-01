@@ -3,12 +3,10 @@ import { afterEach, beforeEach, mock, setDefaultTimeout } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
-// Task 20 (V2-only fork): the V1-line omo-opencode tree is gone, so the resets it backed
-// are either inlined here or dropped. Everything else (vendored lsp-daemon, senpi lazy
-// barrels, hermetic HOME, env/cwd/global snapshots, mock hygiene) stays because the
-// remaining packages' tests rely on this preload.
+// Task 37 (OpenCode-only tree): the V1-line packages deleted in tasks 19/20 are no longer
+// imported here. The hermetic HOME, env/cwd/global snapshots and mock hygiene below stay
+// because the remaining packages' tests rely on them.
 import { installModuleMockLifecycle } from "./test-support/module-mock-lifecycle"
-import { ensureVendoredLspDaemonBuilt } from "./script/ensure-vendored-lsp-daemon"
 
 // Mirrors the removed V1 `data-path` helper: the per-test cache reset only needs the
 // directory, not the writability fallback (rmSync is force-mode anyway).
@@ -18,21 +16,6 @@ function getOmoOpenCodeCacheDir(): string {
   const cacheRoot = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache")
   return join(cacheRoot, OMO_CACHE_DIR_NAME)
 }
-
-// Installer/doctor integration tests need the vendored lsp-daemon dist that CI builds
-// out-of-band before `bun test`; mirror that here so fresh clones/worktrees pass too.
-await ensureVendoredLspDaemonBuilt({
-  packageDir: join(import.meta.dir, "packages", "lsp-daemon"),
-})
-
-// senpi-task reads the @earendil-works/pi-tui and @code-yeongyu/senpi namespaces lazily
-// (render helpers and child-session values) so the built task/member blobs do not statically bind
-// those barrels; tests call those helpers synchronously, so warm both boundaries once per test
-// process here. Production warms them at the explicit async entry points (task component
-// registration, runner start/resume, tool execute).
-const { loadPiTui } = await import("./packages/senpi-task/src/lazy/pi-tui")
-const { loadSenpiBarrel } = await import("./packages/senpi-task/src/lazy/senpi-barrel")
-await Promise.all([loadPiTui(), loadSenpiBarrel()])
 
 // This raises the floor for the FIRST test file of a sequential run only: Bun (1.4.0/1.4.1) resets
 // the default to its built-in 5000ms for every later file, and only the CLI flag reaches all of them
