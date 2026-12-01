@@ -257,11 +257,9 @@ jobs:
           JOB_SUMMARY_TITLE: Root test suite (${{ matrix.os }}${{ matrix.shard && format(', shard {0}', matrix.shard) || '' }})
           JOB_SUMMARY_STATUS: ${{ job.status }}
           JOB_SUMMARY_DETAILS: |
-            - Builds vendored LSP packages before tests.
-            - Runs `npm test` for `packages/lsp-daemon`.
             - Runs the root test suite sharded two ways per OS: shard 1 covers omo-opencode + memory-core, shard 2 runs the shared serial quarantine first and then the remainder (serial on POSIX, `--parallel` on Windows).
             - Splits every OS by the same package groups so global zauc mock bootstraps stay with their consumers.
-          JOB_SUMMARY_NEXT: Open the first failing test or package-build step; matrix failures are usually OS-specific.
+          JOB_SUMMARY_NEXT: Open the first failing test step; matrix failures are usually OS-specific.
         run: GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" bash .github/scripts/write-job-summary.sh
 
   typecheck:
