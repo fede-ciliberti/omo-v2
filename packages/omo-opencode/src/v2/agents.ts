@@ -117,16 +117,39 @@ export const BASE_PERMISSIONS: readonly PermissionRule[] = [
 ]
 
 /**
+ * Read-only agents Prometheus may fan research out to.
+ *
+ * The native `subagent` tool asserts `{ action: "subagent", resources: [<target
+ * agent id>] }` (proved against the installed host, see
+ * `.omo/evidence/native-first-cleanup-v2/prometheus-subagent-scope.txt`), so the
+ * target agent id IS the permission resource and a per-agent allow is expressible.
+ * Every id here denies `edit`, which is what makes the set safe to delegate to;
+ * implementers (`sisyphus-junior`, `atlas`, `hephaestus`, native `build`) stay out.
+ */
+export const PROMETHEUS_READ_ONLY_SUBAGENTS = [
+  "explore",
+  "librarian",
+  "metis",
+  "momus",
+  "oracle",
+  "multimodal-looker",
+] as const
+
+/**
  * The Prometheus plan boundary, expressed with native permissions.
  *
- * Prometheus is a planner: it may inspect anything and write plan artifacts
- * under `.omo/plans/**`, but it must never touch source or delegate to another
- * agent. Native `edit` covers edit/write/patch, and rules are last-match-wins,
- * so the blanket deny lands first and the narrow allow after it.
+ * Prometheus is a planner: it may inspect anything, write plan artifacts under
+ * `.omo/plans/**`, and delegate research to the read-only agents above, but it
+ * must never touch source or start an implementer. Native `edit` covers
+ * edit/write/patch, and rules are last-match-wins, so each blanket deny lands
+ * first and the narrow allow after it.
  */
 export const PROMETHEUS_PERMISSIONS: readonly PermissionRule[] = [
   ...BASE_PERMISSIONS,
-  ...deny("subagent"),
+  { action: "subagent", resource: "*", effect: "deny" },
+  ...PROMETHEUS_READ_ONLY_SUBAGENTS.map(
+    (id): PermissionRule => ({ action: "subagent", resource: id, effect: "allow" }),
+  ),
   { action: "edit", resource: "*", effect: "deny" },
   { action: "edit", resource: ".omo/plans/**", effect: "allow" },
 ]
@@ -166,7 +189,7 @@ subagent({
 })
 \`\`\`
 
-\`agent\` is the agent id (\`explore\`, \`librarian\`, \`oracle\`), \`description\` is the short label the user sees, \`prompt\` is the full task. If your permissions do not allow \`subagent\`, do the work yourself and ignore this section.
+\`agent\` is the agent id (\`explore\`, \`librarian\`, \`oracle\`), \`description\` is the short label the user sees, \`prompt\` is the full task. If your permissions do not allow \`subagent\`, do the work yourself with \`read\`/\`grep\`/\`glob\` and ignore this section. The shell is NOT a delegation channel: never emulate a subagent with a shell command or heredoc.
 
 ### Wait for Results Properly:
 

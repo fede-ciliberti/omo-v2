@@ -69,8 +69,9 @@ and model: the plugin only sets `hidden = true` on them so they drop out of the 
 
 Permissions are native rules evaluated last-match-wins. The base policy is allow-all plus the
 secret-read `ask`, so unlisted actions keep the native default rather than blocking on an
-unanswered prompt in a background session. `prometheus` denies `subagent` and every `edit`
-outside `.omo/plans/**`. The end-to-end matrix is pinned by
+unanswered prompt in a background session. `prometheus` may delegate only to the read-only
+agents (`explore`, `librarian`, `metis`, `momus`, `oracle`, `multimodal-looker`) and denies every
+`edit` outside `.omo/plans/**`; every implementer stays denied. The end-to-end matrix is pinned by
 `packages/omo-opencode/test/v2-contract/agent-permission-matrix.test.ts`, which runs the real
 `registerAgents` and the real evaluator.
 

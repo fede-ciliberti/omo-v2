@@ -95,7 +95,8 @@ Permissions are native rules, not a parallel system:
   unanswered `ask` (a pending prompt in a background session blocks forever).
 - `.env`, `.env.*` reads stay `ask`; `.env.example` is explicitly allowed afterwards.
 - Rules are last-match-wins, so a definition can narrow or re-assert the base.
-- `prometheus` denies `subagent` and `edit` on everything except `.omo/plans/**`.
+- `prometheus` denies `subagent` to everything except the read-only roster (`explore`, `librarian`,
+  `metis`, `momus`, `oracle`, `multimodal-looker`) and `edit` outside `.omo/plans/**`.
 - `oracle`, `librarian`, `explore`, `metis` and `momus` deny `edit`; `sisyphus-junior` denies
   `subagent`; `multimodal-looker` denies all but `read` (with the secret-read policy restored).
 

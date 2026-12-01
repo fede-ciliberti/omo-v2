@@ -103,6 +103,29 @@ describe("OMO v2 agent permission matrix", () => {
     expect(effectOf(agents, "prometheus", "edit", "docs/README.md")).toBe("deny")
   })
 
+  it("scopes prometheus subagent delegation to the read-only roster", async () => {
+    const agents = await registered()
+
+    // The native `subagent` tool asserts the target agent id as the resource.
+    for (const id of ["explore", "librarian", "metis", "momus", "oracle", "multimodal-looker"]) {
+      expect([id, effectOf(agents, "prometheus", "subagent", id)]).toEqual([id, "allow"])
+    }
+
+    // Implementers stay out, and the blanket deny still covers anything unlisted.
+    for (const id of ["sisyphus-junior", "atlas", "hephaestus", "build", "unlisted-agent"]) {
+      expect([id, effectOf(agents, "prometheus", "subagent", id)]).toEqual([id, "deny"])
+    }
+  })
+
+  it("keeps prometheus able to read and run shell while it delegates", async () => {
+    const agents = await registered()
+
+    expect(effectOf(agents, "prometheus", "read")).toBe("allow")
+    expect(effectOf(agents, "prometheus", "shell")).toBe("allow")
+    expect(effectOf(agents, "prometheus", "grep")).toBe("allow")
+    expect(effectOf(agents, "prometheus", "glob")).toBe("allow")
+  })
+
   it("keeps the native base secret policy on every agent", async () => {
     const agents = await registered()
 

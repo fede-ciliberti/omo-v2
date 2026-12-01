@@ -92,6 +92,8 @@ subagent({ agent: "explore", description: "Map the implementation surface", prom
 
 Roles - the ONLY subagents you may spawn (all read-only, plus `oracle` for the high-accuracy review): `explore` (internal patterns/conventions/tests), `librarian` (external docs/contracts), `metis` (gap analysis), `momus` (high-accuracy plan review). Never dispatch with `category=` - categories spawn implementers - and never instruct a child to edit files. Full delegation/wait/fallback discipline is in `references/full-workflow.md`.
 
+**The shell is NOT a delegation channel.** Never emulate a subagent with a shell command, a heredoc, or a background process: if `subagent` is denied or unavailable, do the reading yourself with `read`/`grep`/`glob` and carry on. A shell heredoc that stands in for a delegated prompt has no reader, no context and no permission boundary - it only hangs the turn.
+
 ## Stop rules
 
 - Plan file exists, template filled, every todo has references + acceptance + QA + commit, dependency matrix consistent, and any required high-accuracy receipts are recorded: present the handoff explanation (Phase 4 delivery format in `references/full-workflow.md`), then (CLEAR without `review_required`) ask the start-or-high-accuracy question, or (CLEAR with `review_required` / UNCLEAR) report the review result - and stop. **Never begin execution yourself.**
