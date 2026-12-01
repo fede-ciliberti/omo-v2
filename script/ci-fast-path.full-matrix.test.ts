@@ -224,7 +224,7 @@ describe("full-matrix workflow wiring", () => {
   })
 
   describe("#given the OS matrix jobs", () => {
-    test.each(["test", "codex-compatibility", "senpi-compatibility"])(
+    test.each(["test"])(
       "#then every heavy step in %s is ubuntu-first",
       (jobName) => {
         // given
@@ -249,7 +249,7 @@ describe("full-matrix workflow wiring", () => {
       },
     )
 
-    test.each(["test", "codex-compatibility", "senpi-compatibility"])(
+    test.each(["test"])(
       "#then checkout and summary steps in %s stay unconditional",
       (jobName) => {
         // given

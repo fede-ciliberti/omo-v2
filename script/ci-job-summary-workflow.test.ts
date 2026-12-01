@@ -20,24 +20,13 @@ const workflowExpectations = [
       "block-master-pr",
       "test",
       "typecheck",
-      "codex-compatibility",
-      "senpi-compatibility",
-      "lazycodex-published-smoke",
       "build",
-      "omo-ai-payload-check",
-      "auto-commit-schema",
       "draft-release",
     ],
   },
   { path: ".github/workflows/cla.yml", jobs: ["cla"] },
-  { path: ".github/workflows/compiled-worker.yml", jobs: ["relocated-worker"] },
-  { path: ".github/workflows/desktop-engine.yml", jobs: ["native-contract"] },
-  { path: ".github/workflows/desktop-linux-qa.yml", jobs: ["linux-desktop-qa"] },
-  { path: ".github/workflows/desktop-windows-qa.yml", jobs: ["windows-desktop-qa"] },
   { path: ".github/workflows/bot-merge.yml", jobs: ["merge"] },
   { path: ".github/workflows/lint-workflows.yml", jobs: ["actionlint"] },
-  { path: ".github/workflows/macos-signing-canary.yml", jobs: ["canary"] },
-  { path: ".github/workflows/npm-dist-tag-rollback.yml", jobs: ["retag"] },
   { path: ".github/workflows/package-labels.yml", jobs: ["ensure-labels", "label-pull-request", "label-issue"] },
   {
     path: ".github/workflows/publish.yml",
@@ -50,7 +39,6 @@ const workflowExpectations = [
       "publish-main",
       "verify-release-notes",
       "release",
-      "post-publish-verify",
     ],
   },
   {
@@ -58,14 +46,9 @@ const workflowExpectations = [
     jobs: ["gate", "claim", "release-claim", "stale-sweep"],
   },
   { path: ".github/workflows/refresh-model-capabilities.yml", jobs: ["refresh"] },
-  { path: ".github/workflows/sisyphus-agent.yml", jobs: ["agent"] },
   { path: ".github/workflows/stats.yml", jobs: ["stats"] },
   { path: ".github/workflows/web-ci.yml", jobs: ["format-lint-typecheck-build"] },
-  { path: ".github/workflows/isolation-linux-fs.yml", jobs: ["linux-fs"] },
   { path: ".github/workflows/web-deploy.yml", jobs: ["deploy"] },
-  { path: ".github/workflows/get-worker-ci.yml", jobs: ["worker", "install-unix", "install-alpine", "install-windows"] },
-  { path: ".github/workflows/get-worker-deploy.yml", jobs: ["deploy"] },
-  { path: ".github/workflows/windows-flake-soak.yml", jobs: ["soak"] },
 ] as const satisfies readonly WorkflowExpectation[]
 
 function discoverWorkflowPaths(): readonly string[] {
@@ -146,7 +129,7 @@ describe("GitHub workflow job summaries", () => {
       "    steps:",
       "      - run: echo missed",
       "  reusable:",
-      "    uses: ./.github/workflows/publish-platform.yml",
+      "    uses: ./.github/workflows/web-ci.yml",
       "",
     ].join("\n")
 

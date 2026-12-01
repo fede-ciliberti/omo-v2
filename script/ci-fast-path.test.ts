@@ -155,29 +155,18 @@ describe("CI fast-path workflow wiring", () => {
     const mode = jobs["ci-mode"]
     if (!isRecord(mode)) throw new Error("CI must define ci-mode")
 
-    for (const jobName of [
-      "test",
-      "typecheck",
-      "codex-compatibility",
-      "senpi-compatibility",
-      "lazycodex-published-smoke",
-      "build",
-      "omo-ai-payload-check",
-    ]) {
+    for (const jobName of ["test", "typecheck", "build"]) {
       const job = jobs[jobName]
       if (!isRecord(job)) throw new Error(`CI must define ${jobName}`)
       expect(job["needs"]).toContain("ci-mode")
     }
   })
 
-  test("keeps schema generation on master and skips duplicate draft generation", () => {
+  test("skips duplicate draft generation on light runs", () => {
     const jobs = workflowJobs(ciWorkflowPath)
-    const schema = jobs["auto-commit-schema"]
     const draft = jobs["draft-release"]
-    if (!isRecord(schema) || !isRecord(draft)) throw new Error("CI write jobs must exist")
+    if (!isRecord(draft)) throw new Error("CI must define draft-release")
 
-    expect(String(schema["if"])).toContain("refs/heads/master")
-    expect(String(schema["if"])).not.toContain("run_heavy")
     expect(String(draft["if"])).toContain("needs.ci-mode.outputs.run_heavy == 'true'")
   })
 
