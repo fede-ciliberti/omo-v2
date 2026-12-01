@@ -42,14 +42,29 @@ export function deliveryToken(delivery: DeliveryMode): string {
   return "direct"
 }
 
-export function describeDelivery(delivery: DeliveryMode): string {
-  if (delivery === "make-pr") {
-    return "--make-pr (open a PR and work it until merged)"
-  }
-  if (delivery === "ship") {
-    return "--ship (open a PR, verify and ship it)"
-  }
-  return "direct (work in place, no PR)"
+/**
+ * The delivery mode is spelled differently per surface: the goal objective
+ * states it as a rule, the execution template explains the contract. One table
+ * so the two surfaces cannot drift apart.
+ */
+type DeliverySurface = "objective" | "template"
+
+const DELIVERY_TEXT: Record<DeliverySurface, Record<DeliveryMode, string>> = {
+  objective: {
+    direct: "direct (work in place, no PR)",
+    "make-pr": "--make-pr (open a PR and work it until merged)",
+    ship: "--ship (open a PR, verify and ship it)",
+  },
+  template: {
+    direct: "direct: work in place, no pull request.",
+    "make-pr":
+      "`--make-pr`: deliver the work as a pull request from a task-owned worktree and hand off with the PR URL; merge only when the user asks.",
+    ship: "`--ship`: implies `--make-pr`; stay on the job until the PR passes CI and review and is merged.",
+  },
+}
+
+export function describeDelivery(delivery: DeliveryMode, surface: DeliverySurface = "objective"): string {
+  return DELIVERY_TEXT[surface][delivery]
 }
 
 /** Absolute plan path of the active boulder work, or `null` without a state file. */
