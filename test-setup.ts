@@ -1,16 +1,23 @@
 /// <reference types="bun-types" />
 import { afterEach, beforeEach, mock, setDefaultTimeout } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
-// Task 18 (V2-only fork): the V1-line omo-opencode sources were removed, so the
-// per-test resets they backed are gone with them. Everything else (vendored lsp-daemon,
-// senpi lazy barrels, hermetic HOME, env/cwd/global snapshots, mock hygiene) stays
-// because the remaining packages' tests rely on this preload.
-import { _resetMemCacheForTesting as resetConnectedProvidersCache } from "./packages/omo-opencode/src/shared/connected-providers-cache"
-import { getOmoOpenCodeCacheDir } from "./packages/omo-opencode/src/shared/data-path"
-import { installModuleMockLifecycle } from "./packages/omo-opencode/src/testing/module-mock-lifecycle"
+// Task 20 (V2-only fork): the V1-line omo-opencode tree is gone, so the resets it backed
+// are either inlined here or dropped. Everything else (vendored lsp-daemon, senpi lazy
+// barrels, hermetic HOME, env/cwd/global snapshots, mock hygiene) stays because the
+// remaining packages' tests rely on this preload.
+import { installModuleMockLifecycle } from "./test-support/module-mock-lifecycle"
 import { ensureVendoredLspDaemonBuilt } from "./script/ensure-vendored-lsp-daemon"
+
+// Mirrors the removed V1 `data-path` helper: the per-test cache reset only needs the
+// directory, not the writability fallback (rmSync is force-mode anyway).
+const OMO_CACHE_DIR_NAME = "oh-my-opencode"
+
+function getOmoOpenCodeCacheDir(): string {
+  const cacheRoot = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache")
+  return join(cacheRoot, OMO_CACHE_DIR_NAME)
+}
 
 // Installer/doctor integration tests need the vendored lsp-daemon dist that CI builds
 // out-of-band before `bun test`; mirror that here so fresh clones/worktrees pass too.
@@ -81,7 +88,6 @@ beforeEach(() => {
   workingDirectorySnapshot = process.cwd()
   process.env.OMO_DISABLE_POSTHOG = "true"
   cleanupOmoCacheDir(getOmoOpenCodeCacheDir())
-  resetConnectedProvidersCache()
 })
 
 afterEach(() => {
@@ -114,7 +120,6 @@ afterEach(() => {
 
   cleanupOmoCacheDir(currentCacheDir)
   cleanupOmoCacheDir(getOmoOpenCodeCacheDir())
-  resetConnectedProvidersCache()
   isGlobalMockCleanup = true
   try {
     mock.restore()

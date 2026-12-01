@@ -348,8 +348,6 @@ main() {
       bun run build:git-bash-mcp &&
       bun run build:lsp-tools-mcp &&
       bun run build:lsp-daemon &&
-      bun build packages/omo-opencode/src/cli/index.ts --outdir dist/cli --target bun --format esm &&
-      bun run build:cli-node &&
       bun run --cwd packages/omo-codex/plugin build
   ) >"$build_log" 2>&1; then
     tail -40 "$build_log"
@@ -361,8 +359,6 @@ main() {
   fi
   if [ -f "$MKT/.agents/plugins/marketplace.json" ] &&
     [ -f "$MKT/plugins/omo/.codex-plugin/plugin.json" ] &&
-    [ -s "$MKT/plugins/omo/dist/cli/index.js" ] &&
-    [ -s "$MKT/plugins/omo/dist/cli-node/index.js" ] &&
     [ -s "$MKT/plugins/omo/components/bootstrap/dist/cli.js" ] &&
     [ -s "$MKT/plugins/omo/skills/ast-grep/SKILL.md" ]; then
     pass 1 "runtime/plugin build + fresh sync produced a validated marketplace tree with root CLI runtimes at $MKT" "step1-build-sync.log"

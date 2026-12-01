@@ -78,7 +78,7 @@ export function normalizeStackPath(rawPath: string): string {
 
 function isInternalStackPath(candidatePath: string): boolean {
   const normalizedPath = candidatePath.replace(/\\/g, "/")
-  return normalizedPath.includes("/test-setup.ts") || normalizedPath.includes("/src/testing/module-mock-lifecycle.ts")
+  return normalizedPath.includes("/test-setup.ts") || normalizedPath.includes("/test-support/module-mock-lifecycle.ts")
 }
 
 export function getCallerUrlFromStack(stack: string, fallbackUrl: string): string {
