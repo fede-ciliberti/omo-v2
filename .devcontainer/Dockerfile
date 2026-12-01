@@ -1,7 +1,7 @@
 # Dev container image for oh-my-openagent.
-# Node 24 (npm builds the vendored lsp-tools-mcp / lsp-daemon / git-bash-mcp +
-# codex plugin) + Bun 1.4.2 (the workspace runtime, pinned to CI) + tmux
-# (interactive_bash + team-mode). git ships with the base image.
+# Node 24 (npm builds the vendored lsp-tools-mcp) + Bun 1.4.2 (the workspace
+# runtime, pinned to CI) + tmux (the interactive `shell` tool). git ships with
+# the base image.
 FROM mcr.microsoft.com/devcontainers/javascript-node:24-bookworm
 
 RUN apt-get update \

@@ -4,8 +4,8 @@ This dev container backs GitHub Codespaces, VS Code Dev Containers, and plain
 Docker (via [`script/agent/docker-dev.sh`](../script/agent/docker-dev.sh)). It
 builds [`Dockerfile`](./Dockerfile) (Node 24 + Bun 1.4.2 + tmux) and runs
 [`script/agent/setup.sh`](../script/agent/setup.sh) on create. This guide covers
-getting your credentials and per-harness config INTO the container so OpenCode,
-Codex, and Claude Code all work inside it.
+getting your credentials and OpenCode config INTO the container so the plugin's
+host can drive agents inside it.
 
 `setup.sh` also initializes the frontend provenance submodules under
 `packages/shared-skills/upstreams/` and materializes their references (both steps
@@ -33,20 +33,16 @@ Alternatives:
   shell via `"remoteEnv": { "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}", ... }`.
   Export them in your host shell before opening the container.
 
-## Harness config (optional, to drive the agents inside the container)
+## OpenCode config (optional, to drive the agents inside the container)
 
-To use OpenCode / Codex / Claude Code from inside the container with your
-existing auth and settings, bind-mount the host config dirs. Add a `mounts`
-entry to [`devcontainer.json`](./devcontainer.json) (it supports JSONC):
+To use OpenCode from inside the container with your existing auth and settings,
+bind-mount the host config dir. Add a `mounts` entry to
+[`devcontainer.json`](./devcontainer.json) (it supports JSONC):
 
 ```jsonc
 "mounts": [
   // OpenCode config + auth
-  "source=${localEnv:HOME}/.config/opencode,target=/home/node/.config/opencode,type=bind,consistency=cached",
-  // Codex CLI config + auth
-  "source=${localEnv:HOME}/.codex,target=/home/node/.codex,type=bind,consistency=cached",
-  // Claude Code config + auth
-  "source=${localEnv:HOME}/.claude,target=/home/node/.claude,type=bind,consistency=cached"
+  "source=${localEnv:HOME}/.config/opencode,target=/home/node/.config/opencode,type=bind,consistency=cached"
 ]
 ```
 
@@ -58,12 +54,12 @@ Notes:
 - Codespaces has no host filesystem to mount; re-authenticate inside the
   container, or copy the needed files via a `postCreateCommand`.
 - For QA that must NOT touch any real config, `source script/agent/qa-sandbox.sh`
-  points `XDG_*` and `CODEX_HOME` at a throwaway temp dir instead.
+  points every `XDG_*` path at a throwaway temp dir instead.
 
 ## Maintenance
 
 If the image, the bootstrap, or the injected config changes, update
 [`Dockerfile`](./Dockerfile), [`script/agent/setup.sh`](../script/agent/setup.sh),
-this README, and the "Development Environment" sections of the root
+this README, and the "Development environment" sections of the root
 [`AGENTS.md`](../AGENTS.md) and [`CONTRIBUTING.md`](../CONTRIBUTING.md) together.
 See the maintenance directive in `AGENTS.md`.
