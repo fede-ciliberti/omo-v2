@@ -127,6 +127,12 @@ Precedence is native catalog → user skills → project `.agents` → packaged 
 or user skill is never clobbered by the packaged duplicate. A command already provided by the
 host or the project is never overridden by a packaged one.
 
+`ctx.skill.transform` defers its callback to catalog-build time, and the host rebuilds the
+catalog per location/workspace. Every registration therefore has to be decided inside the
+callback against that build's `editor.list()`; a set kept across builds would let the first
+build consume the ids and leave every later build — the ones the model and `/api/skill` read —
+empty.
+
 ## Repository layout
 
 ```

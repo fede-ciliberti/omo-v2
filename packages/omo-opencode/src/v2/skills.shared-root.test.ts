@@ -37,6 +37,39 @@ function createSkillContext(seedIds: readonly string[] = []) {
   return { ctx: ctx as unknown as PluginContext, added }
 }
 
+/**
+ * Models the real host: `ctx.skill.transform` defers the callback, and the host
+ * invokes it once per catalog build (a fresh catalog per location/workspace),
+ * not once at registration time.
+ */
+function createRebuildingSkillContext(seedIds: readonly string[]) {
+  const callbacks: Array<(editor: SkillEditorLike) => void> = []
+
+  const ctx = {
+    skill: {
+      transform: async (callback: (editor: SkillEditorLike) => void) => {
+        callbacks.push(callback)
+        return { dispose: async () => {} }
+      },
+    },
+  }
+
+  const build = () => {
+    const current: Array<{ id: string }> = seedIds.map((id) => ({ id }))
+    for (const callback of callbacks) {
+      callback({
+        list: () => current,
+        add: (info) => {
+          current.push({ id: String(info.id) })
+        },
+      })
+    }
+    return current.map((entry) => entry.id)
+  }
+
+  return { ctx: ctx as unknown as PluginContext, build }
+}
+
 const tempDirs: string[] = []
 
 function makeTempHome(): string {
@@ -131,5 +164,33 @@ describe("shared skills root", () => {
 
     // then no packaged shared skill is registered
     expect(added).toHaveLength(0)
+  })
+
+  it("registers into every catalog build, not only the first one", async () => {
+    // given a host that rebuilds the catalog per location/workspace
+    const { ctx, build } = createRebuildingSkillContext(["opencode", "report"])
+
+    // when the packaged bundle is registered once
+    await registerSkills(ctx, { skillDirs: [sharedSkillsRootPath()] })
+
+    // then both builds carry the packaged skills
+    const first = build()
+    const second = build()
+    expect(first).toContain("ulw-plan")
+    expect(second).toContain("ulw-plan")
+    expect(second).toEqual(first)
+  })
+
+  it("keeps the native catalog ahead of the packaged copy on every build", async () => {
+    // given a native build that already exposes ulw-plan
+    const { ctx, build } = createRebuildingSkillContext(["opencode", "report", "ulw-plan"])
+
+    // when the packaged bundle is registered
+    await registerSkills(ctx, { skillDirs: [sharedSkillsRootPath()] })
+
+    // then the native ulw-plan is counted once and the rest still lands
+    const ids = build()
+    expect(ids.filter((id) => id === "ulw-plan")).toHaveLength(1)
+    expect(ids).toContain("ulw-execute")
   })
 })

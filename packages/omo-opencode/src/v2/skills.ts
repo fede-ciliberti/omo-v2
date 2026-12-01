@@ -286,26 +286,24 @@ export async function registerSkills(
   const home = options.homeDir ?? homedir()
   const dirs = [...(options.skillDirs ?? defaultSkillDirs(home)), ...contentSkillDirs(options, ctx)]
 
-  // Ids registered by an earlier directory in this run. `editor.list()` covers
-  // the native catalog; this set covers the earlier dirs of the same run so a
-  // packaged copy can never shadow a user copy even if the editor list is stale.
-  const registered = new Set<string>()
+  // Scan each directory once, in precedence order. Later directories never
+  // shadow an earlier one: the first copy of an id wins.
+  const infos = dirs.flatMap((dir) => scanSkillDirectory(dir).infos)
+  if (infos.length === 0) return async () => {}
 
-  // Single transform per directory batch (boot-time transforms coalesce).
-  for (const dir of dirs) {
-    const { infos } = scanSkillDirectory(dir)
-    const pending = infos.filter((info) => !registered.has(info.id))
-    if (pending.length === 0) continue
-    await ctx.skill.transform((editor) => {
-      const existing = new Set(editor.list().map((skill) => skill.id))
-      for (const info of pending) {
-        if (existing.has(info.id)) continue
-        if (registered.has(info.id)) continue
-        editor.add(info)
-        registered.add(info.id)
-      }
-    })
-  }
+  // The transform callback runs once per catalog build (the host rebuilds the
+  // catalog per location/workspace), NOT at registration time, so every
+  // decision has to be taken inside the callback against that build's
+  // `editor.list()`. A set carried across builds would let the first build
+  // consume the ids and every later build silently drop them.
+  await ctx.skill.transform((editor) => {
+    const existing = new Set(editor.list().map((skill) => skill.id))
+    for (const info of infos) {
+      if (existing.has(info.id)) continue
+      editor.add(info)
+      existing.add(info.id)
+    }
+  })
 
   return async () => {}
 }
