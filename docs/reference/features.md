@@ -86,7 +86,7 @@ so they win. An agent-specific `deny` declared later still wins over everything.
 | Agent | Rules after the base |
 | --- | --- |
 | `sisyphus`, `hephaestus` | `allow question` |
-| `prometheus` | `deny subagent`; `deny edit *`; `allow edit .omo/plans/**` |
+| `prometheus` | `deny subagent *`, then `allow subagent` per read-only id; `deny edit *`; `allow edit .omo/plans/**` |
 | `atlas` | none beyond the base |
 | `sisyphus-junior` | `deny subagent` |
 | `oracle`, `librarian` | `deny edit`, `deny subagent` |
