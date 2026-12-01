@@ -41,7 +41,7 @@ OpenCode v2.4.3: opt in with `experimental.todo: true` in `opencode.json` or
 
 | Feature | What it is | Evidence |
 | --- | --- | --- |
-| OMC agent roster | Eleven agents (four primary, seven subagent) with their own system prompts and permission rules, registered beside the native `build` and `plan` agents | `packages/omo-opencode/src/v2/agents.ts` |
+| OMC agent roster | Eleven agents (four primary, seven subagent) with their own system prompts and permission rules, registered beside the native `build` and `plan` agents (kept `primary`, hidden from the switcher) | `packages/omo-opencode/src/v2/agents.ts` |
 | Sisyphus and Atlas doctrines | Long base doctrines composed at request time with a per-model-family overlay through one `session.hook("context")` | `agents/sisyphus-doctrine.ts`, `agents/atlas-doctrine.ts`, `agents/family-overlays.ts`, `agents/atlas-family-overlays.ts`, `agents/doctrine-hook.ts` |
 | Boulder / goal bridge | `/start-work`, `/ulw-execute`, `/stop-continuation`: the single writer of `.omo/boulder.json`, which selects work, sets the native goal, switches to `atlas`, and completes the work on `session.execution.succeeded` (`session.idle` fallback) | `packages/omo-opencode/src/v2/commands.ts`, `commands/objective.ts`, `commands/templates.ts`, `packages/boulder-state/src/` |
 | Plan-write boundary | `prometheus`: `edit` denied everywhere except `.omo/plans/**`, `subagent` denied | `packages/omo-opencode/src/v2/agents.ts` (`PROMETHEUS_PERMISSIONS`) |

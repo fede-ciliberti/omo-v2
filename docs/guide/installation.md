@@ -73,7 +73,7 @@ the host starts**. If the host reports that it cannot import the plugin, check t
 
 | Surface | What lands in the host |
 | --- | --- |
-| Agents | The OMC roster (`sisyphus` becomes the default agent) beside the untouched native `build` and `plan` agents |
+| Agents | The OMC roster (`sisyphus` becomes the default agent) beside the native `build` and `plan` agents, which stay `primary` but are hidden from the switcher |
 | Skills | The project `.agents/skills` tree, the packaged copy in `dist/content/skills`, and the shared bundle from `@oh-my-opencode/shared-skills` |
 | MCP servers | `websearch`, `context7`, `grep_app` and a local stdio `lsp` |
 | Commands | The boulder bridge (`/start-work`, `/ulw-execute`, `/stop-continuation`) plus the packaged commands in `.agents/command` |

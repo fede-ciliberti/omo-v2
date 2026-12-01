@@ -59,8 +59,10 @@ disposed in reverse order.
 
 ## Agents
 
-The native `build` and `plan` agents stay untouched, primary and visible. On top of them the
-plugin registers the OMC roster, each with its own system prompt and native permission rules:
+The native `build` and `plan` agents keep their native mode (`primary`), permissions and model;
+the plugin only hides them from the agent switcher, with `sisyphus` as the default. On top of
+them the plugin registers the OMC roster, each with its own system prompt and native permission
+rules:
 
 | Agent | Mode | Role |
 | --- | --- | --- |

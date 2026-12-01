@@ -36,7 +36,8 @@ See [Installation](../guide/installation.md) for the full sequence.
 Agent overrides are keyed by agent id. The plugin guarantees these ids:
 `sisyphus`, `hephaestus`, `prometheus`, `atlas`, `oracle`, `librarian`, `explore`,
 `multimodal-looker`, `metis`, `momus`, `sisyphus-junior`. The native `build` and `plan`
-agents are untouched and can be configured like any other native agent.
+agents are untouched except for `hidden = true`: they stay `primary` and can be configured like
+any other native agent, they just do not appear in the switcher.
 
 Typical overrides:
 

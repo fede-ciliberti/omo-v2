@@ -1338,6 +1338,16 @@ export async function registerAgents(ctx: PluginContext): Promise<() => Promise<
       })
     }
 
+    // Native-first: the host's `build` and `plan` agents keep their own mode, permissions and
+    // model. They are only hidden from the agent switcher, which `sisyphus` now owns.
+    for (const builtinId of ["build", "plan"]) {
+      if (editor.get(builtinId) !== undefined) {
+        editor.update(builtinId, (agent) => {
+          agent.hidden = true
+        })
+      }
+    }
+
     editor.default("sisyphus")
   })
 

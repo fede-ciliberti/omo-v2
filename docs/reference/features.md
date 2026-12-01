@@ -12,8 +12,8 @@ OpenCode primitive and is documented by the host, not by this project.
 
 ## Agents
 
-The plugin registers eleven agents beside the native `build` and `plan` agents, which stay
-untouched, primary and visible.
+The plugin registers eleven agents beside the native `build` and `plan` agents, which keep
+their native mode (`primary`), permissions and model but are hidden from the agent switcher.
 
 | Agent | Mode | Role |
 | --- | --- | --- |

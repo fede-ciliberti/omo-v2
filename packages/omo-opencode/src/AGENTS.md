@@ -39,8 +39,9 @@ index.ts
 fn)` per definition (upsert), then `editor.default("sisyphus")`. It sets `name`, `description`,
 `mode`, `system`, `hidden = false`, an optional `color`, and `permissions`. Because assigning
 `agent.permissions` replaces the host's base policy, every definition is prefixed with
-`BASE_PERMISSIONS`. The same call installs the doctrine hook, which is the returned cleanup's
-only lever.
+`BASE_PERMISSIONS`. After the roster it hides the native `build` and `plan` agents
+(`hidden = true`, mode untouched). The same call installs the doctrine hook, which is the
+returned cleanup's only lever.
 
 **Skills.** `registerSkills` reads `SKILL.md` files (plain, quoted and block-scalar
 frontmatter), builds `Skill.Info` values and registers them with `ctx.skill.transform`. Scan
@@ -63,7 +64,8 @@ as a fallback) and runs the completion transition.
 
 `OMC_AGENTS` is the roster. `sisyphus`, `hephaestus`, `prometheus` and `atlas` are primary;
 `oracle`, `librarian`, `explore`, `multimodal-looker`, `metis`, `momus` and `sisyphus-junior`
-are subagents. Native `build` and `plan` are untouched and stay primary and visible.
+are subagents. Native `build` and `plan` keep their native mode (`primary`), permissions, paths
+and model: the plugin only sets `hidden = true` on them so they drop out of the agent switcher.
 
 Permissions are native rules evaluated last-match-wins. The base policy is allow-all plus the
 secret-read `ask`, so unlisted actions keep the native default rather than blocking on an
