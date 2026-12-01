@@ -36,7 +36,8 @@ Plugin         →  OMC agents (sisyphus default), skills, commands, MCP servers
    write boundary.
 3. **An executor works the list.** `sisyphus` (the default agent) or `atlas` walks the
    checkboxes with `todowrite` and the native `subagent` tool, delegating self-contained
-   units and verifying each one.
+   units and verifying each one. `todowrite` is gated off by default on OpenCode v2.4.3:
+   opt in with `experimental.todo: true` in `opencode.json` or `OPENCODE_FLAGS=todo`.
 4. **Permissions decide the blast radius.** Each OMC agent ships native permission rules
    (`{ action, resource, effect }`), so an agent that should not edit cannot edit.
 5. **The bridge carries work across sessions.** `/start-work` and `/ulw-execute` record the

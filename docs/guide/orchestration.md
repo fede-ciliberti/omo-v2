@@ -30,6 +30,9 @@ flowchart TB
 | Decide what may be touched | permission rules | OpenCode, with per-agent rules registered by the plugin |
 | Compress a long session | compaction | OpenCode |
 
+`todowrite` is the host's tracker and the host gates it off by default on OpenCode v2.4.3:
+opt in with `experimental.todo: true` in `opencode.json` or `OPENCODE_FLAGS=todo`.
+
 The plugin's contribution to the loop is the roster that uses those primitives well, plus
 the plan-write boundary: `prometheus` has `edit` denied everywhere except `.omo/plans/**`
 and `subagent` denied outright, so a planner cannot implement.

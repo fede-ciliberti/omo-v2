@@ -61,8 +61,10 @@ native primitive is replaced.
    `librarian`, `explore`, `multimodal-looker`, `metis`, `momus` and `sisyphus-junior` beside
    them.
 2. **A skill resolves.** Ask the agent to load a packaged skill by name (for example
-   `ulw-plan`). If skills do not resolve, the content staging did not ship: rebuild and
-   confirm `dist/content/skills` exists.
+   `ulw-plan`); the packaged set is registered on every catalog build, so it resolves and
+   loads. If it does not, confirm the plugin loaded at all (step 1) and that
+   `dist/content/skills` plus the shared bundle exist; a skill that fails to resolve while
+   the roster is present is a registration problem, not a staging one.
 3. **An MCP server answers.** `context7` and `grep_app` connect on their own. The local `lsp`
    server needs the vendored server built (`bun run build:lsp-tools-mcp`); until then it stays
    registered with an inert command instead of failing the plugin.

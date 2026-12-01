@@ -52,7 +52,7 @@ export function buildCommandTemplate(planPath: string, delivery: DeliveryMode): 
     "",
     ...describeWorktree(planPath),
     "- `/goal` owns the objective. Read it with `/goal` when unsure what was asked; do not create a second goal store.",
-    "- Register every plan checkbox with `todowrite` before starting work: one top-level checkbox is one unit of work. Mark an item `in_progress` when it starts and `completed` the moment its verification passes.",
+    "- Register every plan checkbox with `todowrite` before starting work: one top-level checkbox is one unit of work. Mark an item `in_progress` when it starts and `completed` the moment its verification passes. `todowrite` requires the host opt-in (`experimental.todo: true` in `opencode.json`, or `OPENCODE_FLAGS=todo`); when the tool is absent, say so instead of simulating a tracker.",
     "- Delegate implementation with `subagent`, one worker per independent unit; run tooling with `shell`.",
     `- Delivery mode: ${describeDelivery(delivery)}.`,
     "",

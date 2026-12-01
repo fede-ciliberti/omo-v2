@@ -88,8 +88,11 @@ Nothing about a native primitive is replaced.
    `atlas`, `oracle`, `librarian`, `explore`, `multimodal-looker`, `metis`, `momus` and
    `sisyphus-junior` must appear beside them.
 2. **A skill resolves.** Ask the agent to load a packaged skill by name (for example
-   `ulw-plan`). If skills do not resolve, the plugin loaded but the content staging did not
-   ship: rebuild and confirm `dist/content/skills` exists.
+   `ulw-plan`); the packaged set is registered on every catalog build, so it resolves and
+   loads without extra steps. If it does not, first confirm the plugin loaded at all (step 1,
+   the agent roster), then that `dist/content/skills` and the shared bundle from
+   `@oh-my-opencode/shared-skills` exist. A skill that fails to resolve while the roster is
+   present is a registration problem, not a content-staging one.
 3. **An MCP server answers.** `context7` and `grep_app` connect on their own. The local
    `lsp` server needs `packages/lsp-tools-mcp` built (`bun run build:lsp-tools-mcp`); until
    then it stays registered with an inert command instead of failing the plugin.
@@ -132,7 +135,7 @@ The plugin writes nothing else.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Host starts but no OMC agents | The plugin failed to import (missing `dist/index.js`, bad path, or a host pinned to OpenCode v1) | Rebuild; verify the path is the repository **root**; verify the host is v2 |
-| Agents appear, skills do not | `dist/content/skills` missing | Run `bun run build` (or `bun run build:content`) |
+| Agents appear, skills do not | The packaged skills were never staged (`dist/content/skills` missing) or the catalog build did not register them; a registration defect is not a staging one | Rebuild (`bun run build`, or `bun run build:content` for content only); confirm `dist/content/skills` and the `@oh-my-opencode/shared-skills` bundle exist, then reload the host |
 | `lsp` tools unavailable | The vendored LSP server was never built | `bun run build:lsp-tools-mcp` |
 | Plugin loads, then the whole plugin disappears | One register threw; check the host log for `[OMC] v2 register<X> failed` | The failing register is logged; the others keep running |
 | Prompts hang on a permission | An agent rule matched and the host is waiting for an answer | See [permissions](../reference/features.md#permissions); the plugin prepends an allow-all base so unlisted actions keep the native default |

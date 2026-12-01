@@ -33,6 +33,10 @@ The rule behind the "nothing" cells: the plugin composes exactly four registers 
 `packages/omo-opencode/src/v2/index.ts` — agents, MCP, skills, commands. If a capability is
 not one of those four, it is not the plugin's.
 
+`todowrite` is presented here as the tracker, but the host gates it off by default on
+OpenCode v2.4.3: opt in with `experimental.todo: true` in `opencode.json` or
+`OPENCODE_FLAGS=todo`.
+
 ## Plugin-unique features
 
 | Feature | What it is | Evidence |

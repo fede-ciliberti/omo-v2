@@ -107,7 +107,8 @@ agent ends up with.
 
 The loop is native: `/goal` (set, get, pause, resume, clear), the native `plan` agent, native
 `subagent`, native `todowrite` and native permissions. OMC does not ship a competing goal or
-continuation engine.
+continuation engine. `todowrite` is gated off by default on OpenCode v2.4.3: opt in with
+`experimental.todo: true` in `opencode.json` or `OPENCODE_FLAGS=todo`.
 
 `v2/commands.ts` is a thin hybrid bridge and the **single writer** of `.omo/boulder.json`:
 

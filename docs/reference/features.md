@@ -190,6 +190,10 @@ replaces or duplicates them:
 | TUI, sidebar, keymaps | OpenCode |
 | MCP client lifecycle | OpenCode |
 
+`todowrite` is gated off by default on OpenCode v2.4.3: opt in with
+`experimental.todo: true` in `opencode.json` or `OPENCODE_FLAGS=todo` before the loop can
+track units of work through it.
+
 The [native coverage matrix](../parity-matrix.md) records this split row by row.
 
 ## Removed surfaces

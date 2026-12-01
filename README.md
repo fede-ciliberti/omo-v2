@@ -86,7 +86,8 @@ default instead of hanging on an unanswered prompt, and `.env` reads keep their 
 
 The loop is native. You set a goal with `/goal`, the plan agent writes a plan, the executor
 works through it with `todowrite` and `subagent`, and permissions decide what each step may
-touch.
+touch. `todowrite` is a host primitive that the host gates off by default on OpenCode v2.4.3:
+opt in with `experimental.todo: true` in `opencode.json` or `OPENCODE_FLAGS=todo`.
 
 The plugin adds one thin hybrid bridge on top of that loop:
 

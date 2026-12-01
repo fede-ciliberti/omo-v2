@@ -74,7 +74,10 @@ outside `.omo/plans/**`. The end-to-end matrix is pinned by
 
 ## Goal and boulder bridge
 
-The goal loop, the plan agent, `subagent`, `todowrite` and permissions are native. This module
+The goal loop, the plan agent, `subagent`, `todowrite` and permissions are native. `todowrite`
+is gated off by default on OpenCode v2.4.3 (opt in with `experimental.todo: true` in
+`opencode.json` or `OPENCODE_FLAGS=todo`), so the bridge never depends on it being present.
+This module
 adds exactly one bridge, and it is the **single writer** of `.omo/boulder.json`:
 
 - Start: pick a plan (`.omo/plans/*.md`, or one active work), record or resume the work,
